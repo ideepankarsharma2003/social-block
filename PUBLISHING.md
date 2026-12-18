@@ -6,7 +6,7 @@ Generate your store-ready `.zip` bundle anytime with:
 npm run package
 ```
 
-This runs the test suite (`npm test`), runs static asset & syntax verification (`npm run check`), and outputs `dist/social-block-v1.7.0.zip`.
+This runs the test suite (`npm test`), runs static asset & syntax verification (`npm run check`), and outputs `dist/social-block-v1.8.0.zip`.
 
 ---
 
@@ -16,7 +16,7 @@ Microsoft Edge Add-ons charges **no developer registration fee** and installs cl
 
 1. Go to [Microsoft Partner Center — Edge Add-ons](https://partner.microsoft.com/dashboard/microsoftedge/overview) and sign in with a free Microsoft account.
 2. Click **Create new extension**.
-3. Upload `dist/social-block-v1.7.0.zip`.
+3. Upload `dist/social-block-v1.8.0.zip`.
 4. Fill in **Properties & Listing**:
    - **Category**: Productivity
    - **Short description**: `Guess the dialogue. Get 25 minutes. Then the feed closes.`
@@ -36,7 +36,7 @@ Microsoft Edge Add-ons charges **no developer registration fee** and installs cl
 ## Option 2: Chrome Web Store (\$5 one-time registration fee)
 
 1. Go to the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole) (one-time \$5 Google registration fee).
-2. Click **New Item** and upload `dist/social-block-v1.7.0.zip`.
+2. Click **New Item** and upload `dist/social-block-v1.8.0.zip`.
 3. Under **Privacy practices**:
    - **Single purpose**: *“Put a short meme-dialogue pause before distracting social media feeds and enforce timed passes.”*
    - Declare **No data collected** (all settings, passes, and optional on-device Filmy Mode processing stay strictly local).
@@ -49,8 +49,8 @@ Microsoft Edge Add-ons charges **no developer registration fee** and installs cl
 ## Option 3: Free Open-Source Distribution (GitHub Releases)
 
 If you want to distribute completely free with zero store gates:
-1. Tag a release on GitHub (`v1.7.0`).
-2. Attach `dist/social-block-v1.7.0.zip` to the GitHub Release.
+1. Tag a release on GitHub (`v1.8.0`).
+2. Attach `dist/social-block-v1.8.0.zip` to the GitHub Release.
 3. Users download and unzip it, then open `chrome://extensions` or `edge://extensions` → **Developer mode** → **Load unpacked**.
 
 ---

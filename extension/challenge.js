@@ -6,9 +6,19 @@ import {
 } from "./lib/domains.js";
 import {
   computeMeterLevel,
-  evaluateFilmyAttempt
+  computePassMinutesFromIntensity,
+  DEFAULT_FILMY_MAX_MINUTES,
+  DEFAULT_FILMY_MIN_MINUTES,
+  evaluateFilmyAttempt,
+  normalizeFilmyMinuteBounds
 } from "./lib/filmy.js";
 import { getProgressiveHint, isAnswerCorrect } from "./lib/matching.js";
+import {
+  DEFAULT_PTT_SHORTCUT,
+  formatPttShortcut,
+  normalizePttShortcut,
+  shouldTriggerPttKeyEvent
+} from "./lib/shortcut.js";
 import { getSiteIconSources, orderOverlayDomains } from "./lib/site-icons.js";
 import {
   createAudioMeterSession,
@@ -58,7 +68,12 @@ const voiceBarsEl = document.getElementById("voice-bars");
 const barbaadiMeterWrapEl = document.getElementById("barbaadi-meter-wrap");
 const barbaadiFillEl = document.getElementById("barbaadi-fill");
 const barbaadiPeakEl = document.getElementById("barbaadi-peak");
+const meterMinLabelEl = document.getElementById("meter-min-label");
+const meterMidLabelEl = document.getElementById("meter-mid-label");
+const meterMaxLabelEl = document.getElementById("meter-max-label");
 const filmyHoldBtnEl = document.getElementById("filmy-hold-btn");
+const filmyHoldLabelEl = document.getElementById("filmy-hold-label");
+const filmyShortcutKbdEl = document.getElementById("filmy-shortcut-kbd");
 const filmyTranscriptPreviewEl = document.getElementById("filmy-transcript-preview");
 const filmyFeedbackEl = document.getElementById("filmy-feedback");
 
@@ -69,10 +84,47 @@ let wrongAttempts = 0;
 let targetUrl = null;
 let targetDomain = null;
 let activeBlockedDomains = ["instagram.com"];
-let filmyConfig = { enabled: true, allowBrowserSpeech: false, baselineRms: null };
+let filmyConfig = {
+  enabled: true,
+  allowBrowserSpeech: false,
+  baselineRms: null,
+  minMinutes: DEFAULT_FILMY_MIN_MINUTES,
+  maxMinutes: DEFAULT_FILMY_MAX_MINUTES,
+  pttShortcut: DEFAULT_PTT_SHORTCUT
+};
 let resolvedSpeechLang = "hi-IN";
 let usingLocalSpeech = true;
 let activeMode = "type"; // "voice" | "type"
+let isVoiceReadyForHold = false;
+
+function getFilmyBounds() {
+  return normalizeFilmyMinuteBounds(filmyConfig?.minMinutes, filmyConfig?.maxMinutes);
+}
+
+function getPttShortcut() {
+  return normalizePttShortcut(filmyConfig?.pttShortcut);
+}
+
+function renderFilmyControls(isRecording = false) {
+  const { minMinutes, maxMinutes } = getFilmyBounds();
+  const shortcutLabel = formatPttShortcut(getPttShortcut());
+
+  if (meterMinLabelEl) meterMinLabelEl.textContent = `min · ${minMinutes}m`;
+  if (meterMaxLabelEl) meterMaxLabelEl.textContent = `max · ${maxMinutes}m`;
+  if (filmyShortcutKbdEl) filmyShortcutKbdEl.textContent = shortcutLabel;
+
+  if (filmyHoldLabelEl) {
+    filmyHoldLabelEl.textContent = isRecording ? "listening… release" : "hold to speak";
+  }
+
+  if (!isRecording) {
+    if (meterMidLabelEl) meterMidLabelEl.textContent = "intensity → pass";
+    if (filmyTierLegendEl) {
+      filmyTierLegendEl.textContent = `louder = longer (${minMinutes}–${maxMinutes} min)`;
+      filmyTierLegendEl.className = "filmy-legend";
+    }
+  }
+}
 
 function getPreferredSpeechLangs(card) {
   return card?.speechLang === "en-US" ? ["en-US", "en-IN"] : ["hi-IN", "en-IN", "en-US"];
@@ -102,6 +154,12 @@ function setMode(mode, { persist = true } = {}) {
   if (isVoice) {
     feedbackRegionEl.textContent = "";
     feedbackRegionEl.className = "feedback-region";
+    if (document.activeElement === modeTabVoiceEl) {
+      modeTabVoiceEl.blur();
+    }
+    if (isVoiceReadyForHold && filmyHoldBtnEl) {
+      filmyHoldBtnEl.focus({ preventScroll: true });
+    }
   } else {
     answerInputEl.focus();
   }
@@ -126,8 +184,7 @@ function resetVoiceVisualizer() {
   if (barbaadiMeterWrapEl) {
     delete barbaadiMeterWrapEl.dataset.activeZone;
   }
-  filmyTierLegendEl.textContent = "quiet 1m · normal 10m · loud 20m";
-  filmyTierLegendEl.className = "filmy-legend";
+  renderFilmyControls(false);
   if (voiceBarsEl) {
     voiceBarsEl.classList.remove("is-live");
     for (const bar of voiceBarsEl.children) {
@@ -228,6 +285,7 @@ function renderCard(card) {
 
 async function refreshFilmyPanel() {
   if (!filmyConfig?.enabled || !currentCard) {
+    isVoiceReadyForHold = false;
     modeSwitcherEl.hidden = true;
     filmyPanelEl.hidden = true;
     answerFormEl.hidden = false;
@@ -283,6 +341,9 @@ async function refreshFilmyPanel() {
     }
   }
 
+  isVoiceReadyForHold = voiceReadyForUse;
+  renderFilmyControls(false);
+
   let savedMode = null;
   try {
     savedMode = sessionStorage.getItem(MODE_PREF_KEY);
@@ -328,11 +389,13 @@ async function unlockWithPass(durationMinutes = undefined) {
 
 function bindHoldAction(buttonEl, { onStart, onStop }) {
   let active = false;
+  let activeKeyCode = null;
 
   async function begin(e) {
     if (active) return;
     active = true;
     buttonEl.classList.add("is-recording");
+    renderFilmyControls(true);
     if (e?.pointerId != null && buttonEl.setPointerCapture) {
       try {
         buttonEl.setPointerCapture(e.pointerId);
@@ -346,7 +409,9 @@ function bindHoldAction(buttonEl, { onStart, onStop }) {
   async function end() {
     if (!active) return;
     active = false;
+    activeKeyCode = null;
     buttonEl.classList.remove("is-recording");
+    renderFilmyControls(false);
     await onStop();
   }
 
@@ -354,17 +419,46 @@ function bindHoldAction(buttonEl, { onStart, onStop }) {
   buttonEl.addEventListener("pointerup", end);
   buttonEl.addEventListener("pointercancel", end);
   buttonEl.addEventListener("keydown", (e) => {
-    if ((e.code === "Space" || e.code === "Enter") && !e.repeat) {
+    const shortcut = getPttShortcut();
+    if (e.code === "Enter" && shortcut !== "Enter" && !e.repeat) {
       e.preventDefault();
       begin();
     }
   });
   buttonEl.addEventListener("keyup", (e) => {
-    if (e.code === "Space" || e.code === "Enter") {
+    const shortcut = getPttShortcut();
+    if (e.code === "Enter" && shortcut !== "Enter") {
       e.preventDefault();
       end();
     }
   });
+
+  window.addEventListener("keydown", (e) => {
+    const shortcut = getPttShortcut();
+    const canHoldVoice = Boolean(
+      filmyConfig?.enabled && activeMode === "voice" && isVoiceReadyForHold && !filmyReadyBoxEl.hidden
+    );
+    if (
+      !shouldTriggerPttKeyEvent(e, shortcut, {
+        isVoiceReady: canHoldVoice,
+        activeElement: document.activeElement,
+        allowButtons: [buttonEl, modeTabVoiceEl]
+      })
+    ) {
+      return;
+    }
+    e.preventDefault();
+    activeKeyCode = e.code;
+    begin();
+  });
+
+  window.addEventListener("keyup", (e) => {
+    if (active && activeKeyCode && e.code === activeKeyCode) {
+      e.preventDefault();
+      end();
+    }
+  });
+
   window.addEventListener("blur", end);
   window.addEventListener("pagehide", end);
 }
@@ -394,31 +488,39 @@ bindHoldAction(filmyHoldBtnEl, {
     try {
       const meter = await createAudioMeterSession({
         onLevel: (rms) => {
-          const level = computeMeterLevel(rms, filmyConfig.baselineRms);
-          const pct = Math.round(level * 100);
+          const intensity = computeMeterLevel(rms, filmyConfig.baselineRms);
+          const pct = Math.round(intensity * 100);
+          const liveMins = computePassMinutesFromIntensity(intensity, getFilmyBounds());
+
           if (pct > peakMeterPct) {
             peakMeterPct = pct;
             barbaadiPeakEl.style.left = `${Math.min(98, peakMeterPct)}%`;
             barbaadiPeakEl.classList.add("is-visible");
           }
           barbaadiFillEl.style.width = `${pct}%`;
-          updateVoiceWaveform(level);
+          updateVoiceWaveform(intensity);
 
-          // Live tier readout matching +1.5 dB (47%) and +7.5 dB (84%) boundaries
-          if (pct >= 84) {
+          if (meterMidLabelEl) {
+            meterMidLabelEl.textContent = `~${liveMins}m`;
+          }
+          filmyTierLegendEl.textContent = `${liveMins} min · ${pct}%`;
+
+          if (pct >= 75) {
             barbaadiMeterWrapEl.dataset.activeZone = "full-filmy";
-            filmyTierLegendEl.textContent = "loud · 20 min";
             filmyTierLegendEl.className = "filmy-legend is-full-filmy";
             posterFrameEl?.classList.add("is-filmy-surge");
-          } else if (pct >= 47) {
+          } else if (pct >= 35) {
             barbaadiMeterWrapEl.dataset.activeZone = "normal";
-            filmyTierLegendEl.textContent = "normal · 10 min";
             filmyTierLegendEl.className = "filmy-legend is-normal";
             posterFrameEl?.classList.remove("is-filmy-surge");
-          } else if (pct > 5) {
-            barbaadiMeterWrapEl.dataset.activeZone = "quiet";
-            filmyTierLegendEl.textContent = "quiet · 1 min";
-            filmyTierLegendEl.className = "filmy-legend is-quiet";
+          } else {
+            if (pct > 5) {
+              barbaadiMeterWrapEl.dataset.activeZone = "quiet";
+              filmyTierLegendEl.className = "filmy-legend is-quiet";
+            } else {
+              delete barbaadiMeterWrapEl.dataset.activeZone;
+              filmyTierLegendEl.className = "filmy-legend";
+            }
             posterFrameEl?.classList.remove("is-filmy-surge");
           }
         }
@@ -458,12 +560,15 @@ bindHoldAction(filmyHoldBtnEl, {
     activeMeter = null;
     activeRec = null;
 
+    const { minMinutes, maxMinutes } = getFilmyBounds();
     const [samples, speech] = await Promise.all([meter.stop(), rec.stopAndCollect()]);
     const verdict = evaluateFilmyAttempt({
       transcripts: speech.transcripts,
       card: currentCard,
       rmsSamples: samples,
-      baselineRms: filmyConfig.baselineRms
+      baselineRms: filmyConfig.baselineRms,
+      minMinutes,
+      maxMinutes
     });
 
     if (verdict.tier === "rejected") {
@@ -483,12 +588,13 @@ bindHoldAction(filmyHoldBtnEl, {
       return;
     }
 
+    const intensityPct = Math.round((verdict.intensity || 0) * 100);
     filmyFeedbackEl.className = "feedback-region is-success";
-    filmyFeedbackEl.textContent = `${verdict.label}! unlocking for ${verdict.minutes} min...`;
+    filmyFeedbackEl.textContent = `${verdict.label} (${intensityPct}%)! unlocking for ${verdict.minutes} min...`;
 
     const res = await unlockWithPass(verdict.minutes);
     if (res?.previewOnly) {
-      filmyFeedbackEl.textContent = `${verdict.label} (${verdict.minutes} min)! open a blocked site to start a real pass.`;
+      filmyFeedbackEl.textContent = `${verdict.label} (${intensityPct}% → ${verdict.minutes} min)! open a blocked site to start a real pass.`;
     } else if (!res?.ok) {
       filmyFeedbackEl.className = "feedback-region is-error";
       filmyFeedbackEl.textContent = res?.error || "could not start pass. try again.";
@@ -537,6 +643,7 @@ async function init() {
   });
 
   differentMemeBtn.addEventListener("click", () => {
+    differentMemeBtn.blur();
     loadNextCard(currentCard?.id || null);
   });
 
@@ -551,8 +658,12 @@ async function init() {
     filmyConfig = localSettings.filmyMode || {
       enabled: true,
       allowBrowserSpeech: false,
-      baselineRms: null
+      baselineRms: null,
+      minMinutes: DEFAULT_FILMY_MIN_MINUTES,
+      maxMinutes: DEFAULT_FILMY_MAX_MINUTES,
+      pttShortcut: DEFAULT_PTT_SHORTCUT
     };
+    renderFilmyControls(false);
     sitePillEl.textContent = "social block · preview";
     siteNameEl.textContent = "social media";
     noTargetNoticeEl.hidden = false;
@@ -584,8 +695,12 @@ async function init() {
     filmyConfig = gateState.settings?.filmyMode || {
       enabled: true,
       allowBrowserSpeech: false,
-      baselineRms: null
+      baselineRms: null,
+      minMinutes: DEFAULT_FILMY_MIN_MINUTES,
+      maxMinutes: DEFAULT_FILMY_MAX_MINUTES,
+      pttShortcut: DEFAULT_PTT_SHORTCUT
     };
+    renderFilmyControls(false);
     const mins = gateState.settings?.passDurationMinutes || 25;
     unlockBtnEl.textContent = `unlock for ${mins} min`;
 
@@ -621,6 +736,7 @@ if (chrome?.storage?.onChanged) {
 
     if (updated.filmyMode) {
       filmyConfig = updated.filmyMode;
+      renderFilmyControls(false);
       if (currentCard) {
         refreshFilmyPanel();
       }

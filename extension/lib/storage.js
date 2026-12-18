@@ -1,4 +1,10 @@
 import { normalizeDomain } from "./domains.js";
+import {
+  DEFAULT_FILMY_MAX_MINUTES,
+  DEFAULT_FILMY_MIN_MINUTES,
+  normalizeFilmyMinuteBounds
+} from "./filmy.js";
+import { DEFAULT_PTT_SHORTCUT, normalizePttShortcut } from "./shortcut.js";
 
 export const SETTINGS_KEY = "socialBlockSettings";
 export const ACTIVE_PASSES_KEY = "activePasses";
@@ -21,7 +27,10 @@ export const DEFAULT_SETTINGS = {
     enabled: true,
     allowBrowserSpeech: false,
     baselineRms: null,
-    calibratedAt: null
+    calibratedAt: null,
+    minMinutes: DEFAULT_FILMY_MIN_MINUTES,
+    maxMinutes: DEFAULT_FILMY_MAX_MINUTES,
+    pttShortcut: DEFAULT_PTT_SHORTCUT
   }
 };
 
@@ -94,6 +103,7 @@ export function normalizeSettings(raw) {
       ? rawFilmy.enabled
       : DEFAULT_SETTINGS.filmyMode.enabled;
 
+  const bounds = normalizeFilmyMinuteBounds(rawFilmy.minMinutes, rawFilmy.maxMinutes);
   const filmyMode = {
     enabled: filmyEnabled,
     allowBrowserSpeech: Boolean(rawFilmy.allowBrowserSpeech),
@@ -106,7 +116,10 @@ export function normalizeSettings(raw) {
       ? null
       : typeof rawFilmy.calibratedAt === "number" && Number.isFinite(rawFilmy.calibratedAt)
         ? rawFilmy.calibratedAt
-        : null
+        : null,
+    minMinutes: bounds.minMinutes,
+    maxMinutes: bounds.maxMinutes,
+    pttShortcut: normalizePttShortcut(rawFilmy.pttShortcut)
   };
 
   return {

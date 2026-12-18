@@ -69,7 +69,7 @@
         <section id="filmy-panel" class="filmy-panel" role="tabpanel" aria-labelledby="mode-tab-voice" hidden>
           <div class="filmy-panel-top">
             <span class="filmy-badge" id="filmy-badge">filmy mode · push-to-talk</span>
-            <span id="filmy-tier-legend" class="filmy-legend">quiet 1m · normal 10m · loud 20m</span>
+            <span id="filmy-tier-legend" class="filmy-legend">louder = longer (1–20 min)</span>
           </div>
 
           <div id="filmy-unavailable-box" class="filmy-notice" hidden>
@@ -99,18 +99,17 @@
               <div class="barbaadi-track">
                 <div id="barbaadi-fill" class="barbaadi-fill"></div>
                 <div id="barbaadi-peak" class="barbaadi-peak"></div>
-                <span class="zone-tick tick-normal" title="Normal (10 min)"></span>
-                <span class="zone-tick tick-filmy" title="Loud / Full Filmy (20 min)"></span>
               </div>
               <div class="zone-labels">
-                <span class="zlabel" data-zone="quiet">quiet · 1m</span>
-                <span class="zlabel" data-zone="normal">normal · 10m</span>
-                <span class="zlabel" data-zone="full-filmy">loud · 20m</span>
+                <span id="meter-min-label" class="zlabel zlabel-min">min · 1m</span>
+                <span id="meter-mid-label" class="zlabel zlabel-mid">intensity → pass</span>
+                <span id="meter-max-label" class="zlabel zlabel-max">max · 20m</span>
               </div>
             </div>
 
             <button type="button" id="filmy-hold-btn" class="filmy-hold-btn">
-              hold to speak dialogue
+              <span id="filmy-hold-label">hold to speak</span>
+              <kbd id="filmy-shortcut-kbd" class="shortcut-kbd">Space</kbd>
             </button>
             <p id="filmy-transcript-preview" class="filmy-transcript" aria-live="polite"></p>
           </div>

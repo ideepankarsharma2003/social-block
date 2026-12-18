@@ -786,59 +786,45 @@ body {
   opacity: 0.95;
 }
 
-.zone-tick {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 1.5px;
-  background: rgba(255, 255, 255, 0.28);
-}
-
-.tick-normal {
-  left: 47%;
-}
-
-.tick-filmy {
-  left: 84%;
-}
-
-/* Aligned exactly to 47% (quiet) | 37% (normal) | 16% (loud) segments */
 .zone-labels {
   display: grid;
-  grid-template-columns: 47% 37% 16%;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
   font-size: 11px;
   color: #71717a;
   margin-top: 6px;
+  font-variant-numeric: tabular-nums;
 }
 
 .zlabel {
   transition: color 0.12s ease, font-weight 0.12s ease;
 }
 
-.zlabel[data-zone="quiet"] {
+.zlabel-min {
   text-align: left;
 }
 
-.zlabel[data-zone="normal"] {
+.zlabel-mid {
   text-align: center;
 }
 
-.zlabel[data-zone="full-filmy"] {
+.zlabel-max {
   text-align: right;
   white-space: nowrap;
 }
 
-.barbaadi-meter-wrap[data-active-zone="quiet"] .zlabel[data-zone="quiet"] {
+.barbaadi-meter-wrap[data-active-zone="quiet"] .zlabel-min {
   color: var(--accent-hover);
   font-weight: 700;
 }
 
-.barbaadi-meter-wrap[data-active-zone="normal"] .zlabel[data-zone="normal"] {
+.barbaadi-meter-wrap[data-active-zone="normal"] .zlabel-mid {
   color: var(--amber);
   font-weight: 700;
 }
 
-.barbaadi-meter-wrap[data-active-zone="full-filmy"] .zlabel[data-zone="full-filmy"] {
+.barbaadi-meter-wrap[data-active-zone="full-filmy"] .zlabel-max {
   color: #fb923c;
   font-weight: 800;
 }
@@ -846,17 +832,44 @@ body {
 .filmy-hold-btn {
   appearance: none;
   width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
   border: 1.5px solid rgba(163, 230, 53, 0.45);
   background: #171d14;
   color: #ffffff;
   font-size: 14px;
   font-weight: 800;
-  padding: 13px 16px;
+  padding: 12px 16px;
   border-radius: var(--radius-md);
   cursor: pointer;
   user-select: none;
   touch-action: none;
   transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
+}
+
+.shortcut-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 8px;
+  border-radius: 7px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--accent-hover);
+  background: rgba(163, 230, 53, 0.1);
+  border: 1px solid rgba(163, 230, 53, 0.35);
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.45);
+}
+
+.filmy-hold-btn.is-recording .shortcut-kbd {
+  color: var(--accent);
+  background: var(--accent-ink);
+  border-color: rgba(19, 32, 15, 0.5);
+  box-shadow: none;
 }
 
 .filmy-hold-btn:hover {

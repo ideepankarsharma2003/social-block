@@ -128,9 +128,7 @@
           <div>
             <h2 id="filmy-heading">Filmy Mode (Voice Challenge)</h2>
             <p class="section-desc">
-              Hold to speak the dialogue instead of typing. Your delivery picks the pass:
-              <strong>quiet = 1 min · normal = 10 min · loud (full filmy) = 20 min</strong>.
-              A loud clap or wrong dialogue gets 0 min.
+              Hold to speak the dialogue instead of typing. Pass length scales continuously with your voice intensity between your chosen lower and upper limits (no fixed slabs). A loud clap or wrong dialogue gets 0 min.
             </p>
           </div>
           <span class="free-badge">100% free</span>
@@ -155,6 +153,42 @@
               <input type="checkbox" id="filmy-browser-speech-checkbox" />
               <span class="slider"></span>
             </label>
+          </div>
+        </div>
+
+        <div class="filmy-controls-grid" id="filmy-controls-grid">
+          <div class="filmy-box">
+            <h3>Voice intensity pass limits</h3>
+            <p class="section-desc compact">
+              Set the minimum and maximum minutes unlocked by voice intensity. Normal speaking lands around ~23% intensity; full screaming reaches 100%.
+            </p>
+            <div class="limits-inputs-row">
+              <label class="limit-field">
+                <span>Lower limit (min)</span>
+                <input id="filmy-min-minutes-input" type="number" min="1" max="120" value="1" />
+              </label>
+              <label class="limit-field">
+                <span>Upper limit (min)</span>
+                <input id="filmy-max-minutes-input" type="number" min="1" max="120" value="20" />
+              </label>
+              <button type="button" id="save-filmy-limits-btn" class="btn-secondary">Apply limits</button>
+            </div>
+            <p id="filmy-limits-preview" class="privacy-callout"></p>
+          </div>
+
+          <div class="filmy-box">
+            <h3>Hold-to-speak shortcut</h3>
+            <p class="section-desc compact">
+              Hold this key anywhere on the gate screen to speak without hovering the mic button.
+            </p>
+            <div class="shortcut-row">
+              <kbd id="filmy-shortcut-display" class="shortcut-pill">Space</kbd>
+              <button type="button" id="change-shortcut-btn" class="btn-secondary">Change key</button>
+              <button type="button" id="reset-shortcut-btn" class="btn-link-danger" hidden>Reset to Space</button>
+            </div>
+            <p id="filmy-shortcut-hint" class="privacy-callout">
+              Hold this key anywhere on the gate screen to speak without hovering the mic.
+            </p>
           </div>
         </div>
 
@@ -192,7 +226,7 @@
           <div class="filmy-box">
             <h3>2. Mic test &amp; optional calibration</h3>
             <p class="section-desc compact">
-              Works out of the box with built-in volume levels (quiet 1m · normal 10m · loud 20m). Test your voice below — only calibrate if your mic runs unusually loud or quiet.
+              Works out of the box with built-in volume levels scaling smoothly between your lower and upper limits. Test your voice below — only calibrate if your mic runs unusually loud or quiet.
             </p>
             <div class="meter-track" aria-hidden="true">
               <div id="settings-meter-fill" class="meter-fill"></div>

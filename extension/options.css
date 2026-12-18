@@ -768,12 +768,72 @@ body {
   white-space: nowrap;
 }
 
-.filmy-setup-grid {
+.filmy-setup-grid,
+.filmy-controls-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 14px;
   margin-top: 14px;
   transition: opacity 0.15s ease;
+}
+
+.limits-inputs-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.limit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.limit-field input {
+  width: 82px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  background: #0b0c0b;
+  color: var(--text);
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.limit-field input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.shortcut-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.shortcut-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 68px;
+  padding: 7px 14px;
+  border-radius: 10px;
+  background: rgba(163, 230, 53, 0.12);
+  border: 1px solid rgba(163, 230, 53, 0.35);
+  color: var(--accent-hover);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13.5px;
+  font-weight: 800;
+}
+
+.btn-secondary.is-listening {
+  border-color: var(--accent);
+  color: var(--accent-hover);
+  background: rgba(163, 230, 53, 0.12);
 }
 
 .filmy-box {
@@ -924,7 +984,8 @@ code {
 }
 
 @media (max-width: 640px) {
-  .filmy-setup-grid {
+  .filmy-setup-grid,
+  .filmy-controls-grid {
     grid-template-columns: 1fr;
   }
   .form-grid {

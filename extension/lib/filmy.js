@@ -6,17 +6,30 @@ export const MIN_CALIBRATION_ACTIVE_MS = 350;
 export const MIN_BASELINE_RMS = 0.005;
 export const DEFAULT_BASELINE_RMS = 0.025;
 
-export const NORMAL_MIN_DELTA_DB = 1.5;
-export const FULL_FILMY_MIN_DELTA_DB = 7.5;
-export const NORMAL_MIN_ABS_RMS = 0.025;
-export const FULL_FILMY_MIN_ABS_RMS = 0.055;
+export const DEFAULT_FILMY_MIN_MINUTES = 1;
+export const DEFAULT_FILMY_MAX_MINUTES = 20;
+export const MIN_PASS_MINUTES = 1;
+export const MAX_PASS_MINUTES = 120;
 
-export const FILMY_TIERS = {
-  rejected: { tier: "rejected", minutes: 0, label: "not unlocked" },
-  quiet: { tier: "quiet", minutes: 1, label: "quiet" },
-  normal: { tier: "normal", minutes: 10, label: "normal" },
-  "full-filmy": { tier: "full-filmy", minutes: 20, label: "full filmy" }
-};
+export const INTENSITY_MIN_DELTA_DB = -6;
+export const INTENSITY_MAX_DELTA_DB = 10;
+export const INTENSITY_MIN_ABS_RMS = 0.008;
+export const INTENSITY_MAX_ABS_RMS = 0.075;
+export const INTENSITY_CURVE_EXPONENT = 1.5;
+
+/** Clamp and order user-configured lower/upper pass duration limits (minutes). */
+export function normalizeFilmyMinuteBounds(minMinutes, maxMinutes) {
+  const rawMin = Number(minMinutes);
+  const rawMax = Number(maxMinutes);
+  const lo = Number.isFinite(rawMin)
+    ? Math.max(MIN_PASS_MINUTES, Math.min(MAX_PASS_MINUTES, Math.round(rawMin)))
+    : DEFAULT_FILMY_MIN_MINUTES;
+  const hiCandidate = Number.isFinite(rawMax)
+    ? Math.max(MIN_PASS_MINUTES, Math.min(MAX_PASS_MINUTES, Math.round(rawMax)))
+    : DEFAULT_FILMY_MAX_MINUTES;
+  const hi = Math.max(lo, hiCandidate);
+  return { minMinutes: lo, maxMinutes: hi };
+}
 
 /** Compute root-mean-square amplitude for one time-domain audio frame. */
 export function computeFrameRms(samples) {
@@ -131,57 +144,109 @@ export function getEffectiveBaseline(baselineRms) {
 }
 
 /**
- * Classify spoken delivery relative to effective baseline RMS (custom or static default),
- * guarded by absolute RMS floors so soft whispers never qualify as loud:
- * - quiet (deltaDb < +1.5 dB OR phraseRms < 0.025): 1 min
- * - normal (+1.5 dB .. < +7.5 dB OR phraseRms < 0.055): 10 min
- * - full filmy (deltaDb >= +7.5 dB AND phraseRms >= 0.055): 20 min
+ * Map RMS loudness smoothly onto [0, 1] relative to the effective baseline
+ * while guarding against tiny baselines by capping with absolute RMS range.
+ */
+export function computeSoundIntensity(rms, baselineRms) {
+  if (!Number.isFinite(rms) || rms <= 0) return 0;
+  const ref = getEffectiveBaseline(baselineRms);
+  const deltaDb = 20 * Math.log10(rms / ref);
+
+  const dbLinear = Math.max(
+    0,
+    Math.min(
+      1,
+      (deltaDb - INTENSITY_MIN_DELTA_DB) / (INTENSITY_MAX_DELTA_DB - INTENSITY_MIN_DELTA_DB)
+    )
+  );
+  const absLinear =
+    rms <= INTENSITY_MIN_ABS_RMS
+      ? 0
+      : Math.max(
+          0,
+          Math.min(
+            1,
+            Math.log10(rms / INTENSITY_MIN_ABS_RMS) /
+              Math.log10(INTENSITY_MAX_ABS_RMS / INTENSITY_MIN_ABS_RMS)
+          )
+        );
+
+  const raw = Math.min(dbLinear, absLinear);
+  return Math.pow(raw, INTENSITY_CURVE_EXPONENT);
+}
+
+/** Map continuous sound intensity [0, 1] smoothly to integer minutes in [minMinutes, maxMinutes]. */
+export function computePassMinutesFromIntensity(
+  intensity,
+  { minMinutes = DEFAULT_FILMY_MIN_MINUTES, maxMinutes = DEFAULT_FILMY_MAX_MINUTES } = {}
+) {
+  const { minMinutes: lo, maxMinutes: hi } = normalizeFilmyMinuteBounds(minMinutes, maxMinutes);
+  const clamped = Number.isFinite(intensity) ? Math.max(0, Math.min(1, intensity)) : 0;
+  return Math.round(lo + clamped * (hi - lo));
+}
+
+/** Map instantaneous RMS into a [0, 1] Barbaadi meter fill matching the pass curve 1-to-1. */
+export function computeMeterLevel(currentRms, baselineRms) {
+  return computeSoundIntensity(currentRms, baselineRms);
+}
+
+/** Descriptive tone label for continuous sound intensity (does not quantize minutes). */
+export function getIntensityLabel(intensity) {
+  if (!Number.isFinite(intensity) || intensity < 0.15) return "whisper";
+  if (intensity < 0.4) return "chill";
+  if (intensity < 0.75) return "dramatic";
+  return "full filmy";
+}
+
+/**
+ * Evaluate spoken delivery with a continuous intensity-to-minutes curve
+ * bounded by user-configured [minMinutes, maxMinutes].
  */
 export function classifyFilmyDelivery({
   phraseRms,
   baselineRms,
   isImpulseOnly = false,
-  transcriptMatched = false
+  transcriptMatched = false,
+  minMinutes = DEFAULT_FILMY_MIN_MINUTES,
+  maxMinutes = DEFAULT_FILMY_MAX_MINUTES
 }) {
   if (!transcriptMatched) {
-    return { ...FILMY_TIERS.rejected, deltaDb: null, reason: "wrong-dialogue" };
+    return {
+      tier: "rejected",
+      unlocked: false,
+      minutes: 0,
+      intensity: 0,
+      label: "not unlocked",
+      deltaDb: null,
+      reason: "wrong-dialogue"
+    };
   }
   if (isImpulseOnly || !Number.isFinite(phraseRms) || phraseRms <= 0) {
-    return { ...FILMY_TIERS.rejected, deltaDb: null, reason: "clap-or-too-short" };
+    return {
+      tier: "rejected",
+      unlocked: false,
+      minutes: 0,
+      intensity: 0,
+      label: "not unlocked",
+      deltaDb: null,
+      reason: "clap-or-too-short"
+    };
   }
 
   const ref = getEffectiveBaseline(baselineRms);
   const deltaDb = 20 * Math.log10(phraseRms / ref);
-  const roundedDb = Number(deltaDb.toFixed(2));
+  const intensity = computeSoundIntensity(phraseRms, baselineRms);
+  const minutes = computePassMinutesFromIntensity(intensity, { minMinutes, maxMinutes });
 
-  if (deltaDb < NORMAL_MIN_DELTA_DB || phraseRms < NORMAL_MIN_ABS_RMS) {
-    return { ...FILMY_TIERS.quiet, deltaDb: roundedDb, reason: null };
-  }
-  if (deltaDb < FULL_FILMY_MIN_DELTA_DB || phraseRms < FULL_FILMY_MIN_ABS_RMS) {
-    return { ...FILMY_TIERS.normal, deltaDb: roundedDb, reason: null };
-  }
-  return { ...FILMY_TIERS["full-filmy"], deltaDb: roundedDb, reason: null };
-}
-
-/**
- * Map instantaneous RMS into a [0, 1] barbaadi meter fill relative to baseline:
- * - -6 dB -> 0.0
- * - +1.5 dB -> ~0.47 (quiet -> normal boundary)
- * - +7.5 dB -> ~0.84 (normal -> full filmy boundary)
- * - +10 dB -> 1.0
- * Also caps meter level by absolute RMS floors so the visual bar always matches the verdict.
- */
-export function computeMeterLevel(currentRms, baselineRms) {
-  if (!Number.isFinite(currentRms) || currentRms <= 0) return 0;
-  const ref = getEffectiveBaseline(baselineRms);
-  const deltaDb = 20 * Math.log10(currentRms / ref);
-  let normalized = Math.max(0, Math.min(1, (deltaDb + 6) / 16));
-  if (currentRms < NORMAL_MIN_ABS_RMS) {
-    normalized = Math.min(normalized, 0.45);
-  } else if (currentRms < FULL_FILMY_MIN_ABS_RMS) {
-    normalized = Math.min(normalized, 0.82);
-  }
-  return normalized;
+  return {
+    tier: "unlocked",
+    unlocked: true,
+    minutes,
+    intensity: Number(intensity.toFixed(3)),
+    label: getIntensityLabel(intensity),
+    deltaDb: Number(deltaDb.toFixed(2)),
+    reason: null
+  };
 }
 
 /** End-to-end evaluation of one push-to-talk Filmy Mode attempt. */
@@ -190,6 +255,8 @@ export function evaluateFilmyAttempt({
   card,
   rmsSamples,
   baselineRms,
+  minMinutes = DEFAULT_FILMY_MIN_MINUTES,
+  maxMinutes = DEFAULT_FILMY_MAX_MINUTES,
   sampleIntervalMs = DEFAULT_SAMPLE_INTERVAL_MS
 }) {
   const transcriptMatched = isAnyTranscriptCorrect(transcripts, card);
@@ -198,7 +265,9 @@ export function evaluateFilmyAttempt({
     phraseRms: summary.phraseRms,
     baselineRms,
     isImpulseOnly: summary.isImpulseOnly,
-    transcriptMatched
+    transcriptMatched,
+    minMinutes,
+    maxMinutes
   });
 
   return {

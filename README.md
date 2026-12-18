@@ -10,7 +10,7 @@ Social Block is an open-source Manifest V3 browser extension for **Google Chrome
 2. **Finish the dialogue**: Type the missing line (e.g. `main barbaad hona chahta hoon` or `mai barbad hona chahta hu`). Capitalization, punctuation, and extra spaces don't matter. Wrong guesses reveal progressive hints with zero timeouts or lockouts. Every card also has an accessible text-only clue for keyboards and screen readers.
 3. **Get a timed pass**: A correct guess unlocks the exact page or Reel you wanted for **25 minutes** (configurable in Settings). The pass is shared across your browser profile — opening a second tab or refreshing never resets the clock.
 4. **Time's up**: When the pass expires (or if your laptop sleeps past the deadline, or you click **Lock now** in the toolbar popup), all open tabs on that site return to the gate. Quitting and reopening the browser also ends any active pass.
-5. **Optional Filmy Mode (push-to-talk)**: Works out of the box with built-in volume levels (plus optional mic calibration in Settings). Press and hold to speak the dialogue into the **Barbaadi Meter**: **quiet = 1 min**, **normal = 10 min**, **loud (full filmy) = 20 min** (claps or wrong lines get 0 min). Uses strictly on-device speech recognition (`processLocally = true`) or opt-in free browser speech with zero saved audio—falling back automatically to typing.
+5. **Optional Filmy Mode (push-to-talk + Space shortcut)**: Works out of the box with built-in volume levels (plus optional mic calibration in Settings). Hold `Space` anywhere on the gate screen (or change the shortcut key in Settings) or hold the button to speak the dialogue into the **Barbaadi Meter**. Pass duration scales continuously with your voice intensity between your chosen lower and upper limits (default **1–20 min**: whisper ≈ 1 min, normal speech ≈ 5 min, full scream = 20 min; claps or wrong lines get 0 min). Uses strictly on-device speech recognition (`processLocally = true`) or opt-in free browser speech with zero saved audio—falling back automatically to typing.
 6. **Live floating pass timer**: While a pass is active on Instagram (or any blocked site), a draggable floating countdown pill stays visible on top of the page showing `MM:SS left` and a 1-click **Lock** button.
 7. **Optional Neighborly off-ramp**: The gate offers a secondary *"find something to do nearby"* link (defaults to `https://yourneighborly.com`, configurable in Settings) that opens Neighborly instead of unlocking your feed — with no Neighborly account, location, or browsing data shared.
 
@@ -78,7 +78,7 @@ Requires Node.js (tested on Node 25, zero external npm dependencies):
 ```bash
 npm test      # Run unit & lifecycle tests
 npm run check # Verify manifest, icons, card assets, and JS syntax
-npm run package # Test, verify, and build dist/social-block-v1.7.0.zip
+npm run package # Test, verify, and build dist/social-block-v1.8.0.zip
 ```
 
 See [PUBLISHING.md](PUBLISHING.md) for free store publishing (Microsoft Edge Add-ons & GitHub Releases) and Chrome Web Store submission steps, and [PRIVACY.md](PRIVACY.md) for the store-ready privacy policy.

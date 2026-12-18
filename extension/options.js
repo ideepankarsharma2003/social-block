@@ -11,8 +11,16 @@ import {
 import {
   computeBaselineFromSamples,
   computeMeterLevel,
-  evaluateFilmyAttempt
+  computePassMinutesFromIntensity,
+  evaluateFilmyAttempt,
+  normalizeFilmyMinuteBounds
 } from "./lib/filmy.js";
+import {
+  DEFAULT_PTT_SHORTCUT,
+  formatPttShortcut,
+  isValidPttShortcut,
+  normalizePttShortcut
+} from "./lib/shortcut.js";
 import { getSiteIconSources } from "./lib/site-icons.js";
 import {
   checkLocalSpeechSupport,
@@ -62,6 +70,15 @@ const cardImageFileInputEl = document.getElementById("card-image-file-input");
 const filmyEnabledCheckboxEl = document.getElementById("filmy-enabled-checkbox");
 const filmyBrowserSpeechCheckboxEl = document.getElementById("filmy-browser-speech-checkbox");
 const filmyBrowserSpeechRowEl = document.getElementById("filmy-browser-speech-row");
+const filmyControlsGridEl = document.getElementById("filmy-controls-grid");
+const filmyMinMinutesInputEl = document.getElementById("filmy-min-minutes-input");
+const filmyMaxMinutesInputEl = document.getElementById("filmy-max-minutes-input");
+const saveFilmyLimitsBtnEl = document.getElementById("save-filmy-limits-btn");
+const filmyLimitsPreviewEl = document.getElementById("filmy-limits-preview");
+const filmyShortcutDisplayEl = document.getElementById("filmy-shortcut-display");
+const changeShortcutBtnEl = document.getElementById("change-shortcut-btn");
+const resetShortcutBtnEl = document.getElementById("reset-shortcut-btn");
+const filmyShortcutHintEl = document.getElementById("filmy-shortcut-hint");
 const filmySetupGridEl = document.getElementById("filmy-setup-grid");
 const deckCountBadgeEl = document.getElementById("deck-count-badge");
 const optionsNavEl = document.getElementById("options-nav");
@@ -591,7 +608,21 @@ function renderFilmySettings() {
   filmyEnabledCheckboxEl.checked = enabled;
   filmyBrowserSpeechCheckboxEl.checked = Boolean(settings.filmyMode?.allowBrowserSpeech);
   filmyBrowserSpeechRowEl?.classList.toggle("is-dimmed", !enabled);
+  filmyControlsGridEl?.classList.toggle("is-dimmed", !enabled);
   filmySetupGridEl?.classList.toggle("is-dimmed", !enabled);
+
+  const bounds = normalizeFilmyMinuteBounds(
+    settings.filmyMode?.minMinutes,
+    settings.filmyMode?.maxMinutes
+  );
+  filmyMinMinutesInputEl.value = String(bounds.minMinutes);
+  filmyMaxMinutesInputEl.value = String(bounds.maxMinutes);
+  const normalPreviewMins = computePassMinutesFromIntensity(0.23, bounds);
+  filmyLimitsPreviewEl.textContent = `Whisper: ${bounds.minMinutes} min · Normal talk: ~${normalPreviewMins} min · Scream: ${bounds.maxMinutes} min`;
+
+  const shortcut = normalizePttShortcut(settings.filmyMode?.pttShortcut);
+  filmyShortcutDisplayEl.textContent = formatPttShortcut(shortcut);
+  resetShortcutBtnEl.hidden = shortcut === DEFAULT_PTT_SHORTCUT;
 
   const baseline = settings.filmyMode?.baselineRms;
   calibrationStatusEl.className = "status-msg spaced-top";
@@ -686,6 +717,97 @@ filmyBrowserSpeechCheckboxEl.addEventListener("change", async () => {
       ? "Free browser voice fallback enabled"
       : "Strictly on-device speech only"
   );
+});
+
+async function saveFilmyLimits() {
+  const bounds = normalizeFilmyMinuteBounds(
+    filmyMinMinutesInputEl.value,
+    filmyMaxMinutesInputEl.value
+  );
+  settings = await saveSettings({
+    filmyMode: {
+      ...settings.filmyMode,
+      minMinutes: bounds.minMinutes,
+      maxMinutes: bounds.maxMinutes
+    }
+  });
+  renderFilmySettings();
+  showToast(`Voice limits: ${bounds.minMinutes}–${bounds.maxMinutes} min`);
+}
+
+saveFilmyLimitsBtnEl.addEventListener("click", saveFilmyLimits);
+for (const inputEl of [filmyMinMinutesInputEl, filmyMaxMinutesInputEl]) {
+  inputEl.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      saveFilmyLimits();
+    }
+  });
+}
+
+let capturingShortcut = false;
+const DEFAULT_SHORTCUT_HINT =
+  "Hold this key anywhere on the gate screen to speak without hovering the mic.";
+
+function stopShortcutCapture(hintText = DEFAULT_SHORTCUT_HINT) {
+  capturingShortcut = false;
+  changeShortcutBtnEl.classList.remove("is-listening");
+  changeShortcutBtnEl.textContent = "Change key";
+  filmyShortcutHintEl.textContent = hintText;
+}
+
+changeShortcutBtnEl.addEventListener("click", () => {
+  if (capturingShortcut) {
+    stopShortcutCapture();
+    return;
+  }
+  capturingShortcut = true;
+  changeShortcutBtnEl.classList.add("is-listening");
+  changeShortcutBtnEl.textContent = "Press a key...";
+  filmyShortcutHintEl.textContent = "Press any key to bind it (Esc to cancel).";
+});
+
+window.addEventListener(
+  "keydown",
+  async (e) => {
+    if (!capturingShortcut) return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (e.code === "Escape") {
+      stopShortcutCapture();
+      return;
+    }
+
+    if (!isValidPttShortcut(e.code)) {
+      filmyShortcutHintEl.textContent =
+        "That key can't be used — try Space, a letter, Shift, or a function key.";
+      return;
+    }
+
+    settings = await saveSettings({
+      filmyMode: {
+        ...settings.filmyMode,
+        pttShortcut: e.code
+      }
+    });
+    stopShortcutCapture();
+    renderFilmySettings();
+    showToast(`Shortcut set to ${formatPttShortcut(e.code)}`);
+  },
+  true
+);
+
+resetShortcutBtnEl.addEventListener("click", async () => {
+  stopShortcutCapture();
+  settings = await saveSettings({
+    filmyMode: {
+      ...settings.filmyMode,
+      pttShortcut: DEFAULT_PTT_SHORTCUT
+    }
+  });
+  renderFilmySettings();
+  showToast("Shortcut reset to Space");
 });
 
 installHiBtnEl.addEventListener("click", async () => {
@@ -869,11 +991,17 @@ bindHoldToRecord(testHindiBtnEl, {
     testMeter = null;
     testRec = null;
     const [samples, speech] = await Promise.all([meter.stop(), rec.stopAndCollect()]);
+    const bounds = normalizeFilmyMinuteBounds(
+      settings.filmyMode?.minMinutes,
+      settings.filmyMode?.maxMinutes
+    );
     const verdict = evaluateFilmyAttempt({
       transcripts: speech.transcripts,
       card: BUILTIN_CARDS[0],
       rmsSamples: samples,
-      baselineRms: settings.filmyMode?.baselineRms
+      baselineRms: settings.filmyMode?.baselineRms,
+      minMinutes: bounds.minMinutes,
+      maxMinutes: bounds.maxMinutes
     });
 
     if (verdict.tier === "rejected") {
@@ -887,8 +1015,9 @@ bindHoldToRecord(testHindiBtnEl, {
             : `Heard "${speech.bestTranscript || "nothing"}" — didn't match dialogue (0 min).`;
       }
     } else {
+      const intensityPct = Math.round((verdict.intensity || 0) * 100);
       calibrationStatusEl.className = "status-msg spaced-top";
-      calibrationStatusEl.textContent = `Matched "${speech.bestTranscript}" · ${verdict.label} delivery (${verdict.minutes} min, ${verdict.deltaDb >= 0 ? "+" : ""}${verdict.deltaDb} dB).`;
+      calibrationStatusEl.textContent = `Matched "${speech.bestTranscript}" · ${verdict.label} (${intensityPct}% intensity → ${verdict.minutes} min, ${verdict.deltaDb >= 0 ? "+" : ""}${verdict.deltaDb} dB).`;
     }
   }
 });

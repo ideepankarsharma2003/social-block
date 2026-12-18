@@ -344,12 +344,28 @@ test("schema v1/v2/v3->v4 migration resets stale AGC baseline, updates URL, and 
   const v4Custom = normalizeSettings({
     settingsVersion: 4,
     neighborlyUrl: "https://yourneighborly.com/events",
-    filmyMode: { enabled: false, allowBrowserSpeech: true, baselineRms: 0.045, calibratedAt: 999 }
+    filmyMode: {
+      enabled: false,
+      allowBrowserSpeech: true,
+      baselineRms: 0.045,
+      calibratedAt: 999,
+      minMinutes: 5,
+      maxMinutes: 30,
+      pttShortcut: "KeyV"
+    }
   });
   assert.equal(v4Custom.settingsVersion, 4);
   assert.equal(v4Custom.neighborlyUrl, "https://yourneighborly.com/events");
   assert.equal(v4Custom.filmyMode.enabled, false);
   assert.equal(v4Custom.filmyMode.baselineRms, 0.045);
+  assert.equal(v4Custom.filmyMode.minMinutes, 5);
+  assert.equal(v4Custom.filmyMode.maxMinutes, 30);
+  assert.equal(v4Custom.filmyMode.pttShortcut, "KeyV");
+
+  // Default bounds and shortcut are populated when omitted
+  assert.equal(migrated.filmyMode.minMinutes, 1);
+  assert.equal(migrated.filmyMode.maxMinutes, 20);
+  assert.equal(migrated.filmyMode.pttShortcut, "Space");
 
   const picked = await controller.pickCardForGate();
   assert.equal(picked.card.id, "main-barbaad");

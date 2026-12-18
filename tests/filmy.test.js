@@ -3,12 +3,17 @@ import assert from "node:assert/strict";
 import { BUILTIN_CARDS } from "../extension/lib/deck.js";
 import {
   DEFAULT_BASELINE_RMS,
+  DEFAULT_FILMY_MAX_MINUTES,
+  DEFAULT_FILMY_MIN_MINUTES,
   classifyFilmyDelivery,
   computeBaselineFromSamples,
   computeFrameRms,
   computeMeterLevel,
+  computePassMinutesFromIntensity,
+  computeSoundIntensity,
   evaluateFilmyAttempt,
   getEffectiveBaseline,
+  normalizeFilmyMinuteBounds,
   summarizePhraseLoudness
 } from "../extension/lib/filmy.js";
 import {
@@ -60,70 +65,83 @@ test("summarizePhraseLoudness ignores silence and rejects brief impulsive claps"
   assert.ok(spokenSummary.phraseRms > 0.048 && spokenSummary.phraseRms < 0.058);
 });
 
-test("classifyFilmyDelivery maps quiet=1m, normal=10m, loud full filmy=20m, and rejects errors", () => {
-  const baseline = 0.03;
+test("continuous sound intensity maps smoothly from lower limit to upper limit without slabs", () => {
+  const baseline = DEFAULT_BASELINE_RMS; // 0.025
 
-  // Quiet whisper (-6 dB) -> 1 min
-  const quiet = classifyFilmyDelivery({
+  // Quiet whisper (-6 dB) -> min (1 min)
+  const whisper = classifyFilmyDelivery({
     phraseRms: baseline * 0.5,
     baselineRms: baseline,
-    isImpulseOnly: false,
     transcriptMatched: true
   });
-  assert.equal(quiet.tier, "quiet");
-  assert.equal(quiet.minutes, 1);
+  assert.equal(whisper.tier, "unlocked");
+  assert.equal(whisper.unlocked, true);
+  assert.equal(whisper.minutes, 1);
 
-  // Barely above baseline (+0.8 dB < +1.5 dB threshold) -> still quiet (1 min)
-  const soft = classifyFilmyDelivery({
-    phraseRms: baseline * 1.1,
+  // Normal talking (0 dB, not screaming) -> ~5 min
+  const normalTalk = classifyFilmyDelivery({
+    phraseRms: baseline,
     baselineRms: baseline,
-    isImpulseOnly: false,
     transcriptMatched: true
   });
-  assert.equal(soft.tier, "quiet");
-  assert.equal(soft.minutes, 1);
+  assert.equal(normalTalk.minutes, 5);
 
-  // Normal projection (+3 dB, >= 0.025 absolute RMS) -> 10 min
-  const normal = classifyFilmyDelivery({
-    phraseRms: baseline * 1.42,
+  // Energetic (+3.2 dB) -> intermediate ~9 min
+  const animated = classifyFilmyDelivery({
+    phraseRms: 0.036,
     baselineRms: baseline,
-    isImpulseOnly: false,
     transcriptMatched: true
   });
-  assert.equal(normal.tier, "normal");
-  assert.equal(normal.minutes, 10);
+  assert.ok(animated.minutes > normalTalk.minutes && animated.minutes < 14);
 
-  // Loud / screaming delivery (+8 dB AND >= 0.055 absolute RMS) -> 20 min
-  const filmy = classifyFilmyDelivery({
-    phraseRms: baseline * 2.55,
+  // Loud (+6.8 dB) -> intermediate ~15 min
+  const loud = classifyFilmyDelivery({
+    phraseRms: 0.055,
     baselineRms: baseline,
-    isImpulseOnly: false,
     transcriptMatched: true
   });
-  assert.equal(filmy.tier, "full-filmy");
-  assert.equal(filmy.minutes, 20);
+  assert.ok(loud.minutes > animated.minutes && loud.minutes < 20);
 
-  // Absolute floor guard: tiny baseline (0.008) with soft 0.022 speech (+8.8 dB) -> still quiet (1 min)
+  // Full scream (+10.1 dB) -> upper limit (20 min)
+  const scream = classifyFilmyDelivery({
+    phraseRms: 0.08,
+    baselineRms: baseline,
+    transcriptMatched: true
+  });
+  assert.equal(scream.minutes, 20);
+  assert.equal(scream.label, "full filmy");
+
+  // Strictly monotonic across distinct intermediate intensities (proves no discrete slabs)
+  const sampleRmsValues = [0.0125, 0.02, 0.025, 0.031, 0.038, 0.046, 0.056, 0.068, 0.08];
+  const minuteCurve = sampleRmsValues.map(
+    (rms) => classifyFilmyDelivery({ phraseRms: rms, baselineRms: baseline, transcriptMatched: true }).minutes
+  );
+  for (let i = 1; i < minuteCurve.length; i++) {
+    assert.ok(
+      minuteCurve[i] > minuteCurve[i - 1],
+      `Expected continuous increase at index ${i}: ${minuteCurve.join(", ")}`
+    );
+  }
+
+  // Absolute floor guard: tiny baseline (0.008) with soft 0.022 speech cannot hit max 20 min
   const tinyBaselineSoft = classifyFilmyDelivery({
     phraseRms: 0.022,
     baselineRms: 0.008,
-    isImpulseOnly: false,
     transcriptMatched: true
   });
-  assert.equal(tinyBaselineSoft.tier, "quiet");
-  assert.equal(tinyBaselineSoft.minutes, 1);
+  assert.ok(tinyBaselineSoft.minutes >= 1 && tinyBaselineSoft.minutes <= 10);
 
-  // Wrong dialogue -> 0 min even if loud
+  // Wrong dialogue -> 0 min even if screaming
   const wrongLine = classifyFilmyDelivery({
-    phraseRms: baseline * 3.0,
+    phraseRms: baseline * 3.5,
     baselineRms: baseline,
-    isImpulseOnly: false,
     transcriptMatched: false
   });
   assert.equal(wrongLine.tier, "rejected");
+  assert.equal(wrongLine.unlocked, false);
   assert.equal(wrongLine.minutes, 0);
 
-  // Clap -> 0 min even if transcript somehow matched
+  // Clap -> 0 min even if transcript matched
   const clap = classifyFilmyDelivery({
     phraseRms: 0,
     baselineRms: baseline,
@@ -134,34 +152,60 @@ test("classifyFilmyDelivery maps quiet=1m, normal=10m, loud full filmy=20m, and 
   assert.equal(clap.minutes, 0);
 });
 
-test("personal baseline scales quiet/normal/loud across laptop and headset mics", () => {
+test("user-configurable lower and upper minute limits bound the intensity curve cleanly", () => {
+  assert.deepEqual(normalizeFilmyMinuteBounds(undefined, undefined), {
+    minMinutes: DEFAULT_FILMY_MIN_MINUTES,
+    maxMinutes: DEFAULT_FILMY_MAX_MINUTES
+  });
+  assert.deepEqual(normalizeFilmyMinuteBounds(0, 500), { minMinutes: 1, maxMinutes: 120 });
+  assert.deepEqual(normalizeFilmyMinuteBounds(25, 10), { minMinutes: 25, maxMinutes: 25 });
+
+  assert.equal(computePassMinutesFromIntensity(0, { minMinutes: 5, maxMinutes: 20 }), 5);
+  assert.equal(computePassMinutesFromIntensity(1, { minMinutes: 5, maxMinutes: 20 }), 20);
+  assert.equal(computePassMinutesFromIntensity(0.5, { minMinutes: 5, maxMinutes: 25 }), 15);
+  assert.equal(computePassMinutesFromIntensity(0.5, { minMinutes: 10, maxMinutes: 10 }), 10);
+
+  // Normal talking (0 dB) with custom bounds 2..30 scales proportionately (~8 min)
+  const customNormal = evaluateFilmyAttempt({
+    transcripts: ["main barbaad hona chahta hoon"],
+    card: firstCard,
+    rmsSamples: Array(20).fill(DEFAULT_BASELINE_RMS),
+    baselineRms: null,
+    minMinutes: 2,
+    maxMinutes: 30
+  });
+  assert.equal(customNormal.tier, "unlocked");
+  assert.ok(customNormal.minutes >= 7 && customNormal.minutes <= 10);
+});
+
+test("personal baseline scales intensity across laptop and headset mics", () => {
   const laptopMicBaseline = computeBaselineFromSamples(Array(18).fill(0.028), 33);
   const headsetMicBaseline = computeBaselineFromSamples(Array(18).fill(0.12), 33);
 
   assert.equal(laptopMicBaseline.ok, true);
   assert.equal(headsetMicBaseline.ok, true);
 
-  // +8.3 dB loud shout on both mics -> both hit full-filmy (20 min)
+  // +10.2 dB scream on both mics -> both hit upper limit (20 min)
   const laptopRes = evaluateFilmyAttempt({
     transcripts: ["main barbaad hona chahta hoon"],
     card: firstCard,
-    rmsSamples: Array(20).fill(laptopMicBaseline.baselineRms * 2.6),
+    rmsSamples: Array(20).fill(laptopMicBaseline.baselineRms * 3.25),
     baselineRms: laptopMicBaseline.baselineRms
   });
   const headsetRes = evaluateFilmyAttempt({
     transcripts: ["मैं बर्बाद होना चाहता हूँ"],
     card: firstCard,
-    rmsSamples: Array(20).fill(headsetMicBaseline.baselineRms * 2.6),
+    rmsSamples: Array(20).fill(headsetMicBaseline.baselineRms * 3.25),
     baselineRms: headsetMicBaseline.baselineRms
   });
 
-  assert.equal(laptopRes.tier, "full-filmy");
+  assert.equal(laptopRes.tier, "unlocked");
   assert.equal(laptopRes.minutes, 20);
-  assert.equal(headsetRes.tier, "full-filmy");
+  assert.equal(headsetRes.tier, "unlocked");
   assert.equal(headsetRes.minutes, 20);
 
-  assert.ok(computeMeterLevel(laptopMicBaseline.baselineRms * 2.6, laptopMicBaseline.baselineRms) > 0.84);
-  assert.ok(computeMeterLevel(0.02, 0.008) <= 0.45);
+  assert.ok(computeMeterLevel(laptopMicBaseline.baselineRms * 3.25, laptopMicBaseline.baselineRms) > 0.95);
+  assert.equal(computeSoundIntensity(0, laptopMicBaseline.baselineRms), 0);
 });
 
 test("static built-in thresholds work out of the box when baselineRms is null or undefined", () => {
@@ -172,29 +216,29 @@ test("static built-in thresholds work out of the box when baselineRms is null or
   const quietRes = evaluateFilmyAttempt({
     transcripts: ["main barbaad hona chahta hoon"],
     card: firstCard,
-    rmsSamples: Array(20).fill(0.02),
+    rmsSamples: Array(20).fill(0.015),
     baselineRms: null
   });
-  assert.equal(quietRes.tier, "quiet");
-  assert.equal(quietRes.minutes, 1);
+  assert.equal(quietRes.tier, "unlocked");
+  assert.ok(quietRes.minutes >= 1 && quietRes.minutes <= 3);
 
-  const normalRes = evaluateFilmyAttempt({
+  const midRes = evaluateFilmyAttempt({
     transcripts: ["main barbaad hona chahta hoon"],
     card: firstCard,
     rmsSamples: Array(20).fill(0.04),
     baselineRms: null
   });
-  assert.equal(normalRes.tier, "normal");
-  assert.equal(normalRes.minutes, 10);
+  assert.equal(midRes.tier, "unlocked");
+  assert.ok(midRes.minutes > quietRes.minutes && midRes.minutes < 20);
 
-  const loudRes = evaluateFilmyAttempt({
+  const screamRes = evaluateFilmyAttempt({
     transcripts: ["मैं बर्बाद होना चाहता हूँ"],
     card: firstCard,
-    rmsSamples: Array(20).fill(0.075),
+    rmsSamples: Array(20).fill(0.08),
     baselineRms: null
   });
-  assert.equal(loudRes.tier, "full-filmy");
-  assert.equal(loudRes.minutes, 20);
+  assert.equal(screamRes.tier, "unlocked");
+  assert.equal(screamRes.minutes, 20);
 
   const clapRes = classifyFilmyDelivery({
     phraseRms: 0.08,
@@ -208,20 +252,16 @@ test("static built-in thresholds work out of the box when baselineRms is null or
   const wrongRes = evaluateFilmyAttempt({
     transcripts: ["hello world"],
     card: firstCard,
-    rmsSamples: Array(20).fill(0.075),
+    rmsSamples: Array(20).fill(0.08),
     baselineRms: null
   });
   assert.equal(wrongRes.tier, "rejected");
   assert.equal(wrongRes.minutes, 0);
 
-  assert.ok(computeMeterLevel(0.02, null) <= 0.45);
-  const normalMeter = computeMeterLevel(0.04, null);
-  assert.ok(normalMeter >= 0.47 && normalMeter <= 0.82);
-  assert.ok(computeMeterLevel(0.075, null) > 0.84);
+  assert.equal(computeMeterLevel(0.04, null), computeSoundIntensity(0.04, null));
 });
 
 test("checkLocalSpeechSupport enforces processLocally and never silently falls back to cloud", async () => {
-  // Missing SpeechRecognition or missing processLocally -> unsupported
   assert.equal(supportsOnDeviceApi({}), false);
   const unsupported = await checkLocalSpeechSupport("hi-IN", {});
   assert.equal(unsupported.status, "unsupported");
@@ -229,7 +269,6 @@ test("checkLocalSpeechSupport enforces processLocally and never silently falls b
   class FakeLegacySR {}
   assert.equal(supportsOnDeviceApi({ SpeechRecognition: FakeLegacySR }), false);
 
-  // Modern browser supporting processLocally + available()
   class FakeLocalSR {
     static async available({ langs, processLocally }) {
       assert.equal(processLocally, true);
@@ -251,10 +290,8 @@ test("checkLocalSpeechSupport enforces processLocally and never silently falls b
 });
 
 test("resolveBestLocalSpeechLang picks available hi-IN first, or falls back to local en-IN / downloadable", async () => {
-  // Missing API -> unsupported
   assert.equal((await resolveBestLocalSpeechLang(["hi-IN", "en-IN"], {})).status, "unsupported");
 
-  // Case 1: hi-IN unavailable, en-IN available -> resolves to en-IN
   class FallbackLocalSR {
     static async available({ langs }) {
       if (langs[0] === "en-IN") return "available";
@@ -269,7 +306,6 @@ test("resolveBestLocalSpeechLang picks available hi-IN first, or falls back to l
   assert.equal(resolved.status, "available");
   assert.equal(resolved.lang, "en-IN");
 
-  // Case 2: none available, hi-IN downloadable -> resolves to downloadable hi-IN
   class DownloadableSR {
     static async available({ langs }) {
       return langs[0] === "hi-IN" ? "downloadable" : "unavailable";
