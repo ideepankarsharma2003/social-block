@@ -1,35 +1,25 @@
 # Social Block Privacy Policy
 
-Effective date: December 17, 2026
+Effective December 18, 2026
 
-Social Block is an open-source, local-first browser extension designed to help you pause before opening distracting social feeds.
+Social Block puts a dialogue challenge before sites you choose to block, then lets you open them for a timed pass. The developers operate no service that receives your answers, microphone audio, browsing history, or analytics.
 
-## Data we do NOT collect
+## Site access and local storage
 
-Social Block does **not** collect, transmit, sell, or store on any server:
-- Typed challenge answers or speech transcripts
-- Audio recordings or microphone streams
-- Browsing history, URLs visited, DMs, or feed content
-- Analytics, telemetry, crash reports, or advertising identifiers
-- Accounts, location data, or Neighborly profile data
+Social Block uses the URL of a blocked page to identify the site and reopen the original page after you solve a challenge. It reads the active tab’s domain when you open the popup, so you can see or change its block status. Instagram access is included at installation. Additional site permissions are requested when you choose to add a site. The extension uses bundled artwork and the browser’s local favicon cache for site icons.
 
-## Local browser storage
+The blocked-site list, custom cards, pass duration, optional Neighborly settings, and voice preferences and calibration stay in your browser profile. Active passes are held in session storage and expire automatically or clear when you close the browser. You can change or remove saved preferences in Settings, revoke site access in your browser’s extension settings, or uninstall the extension to remove its stored data.
 
-All preferences—including your blocked domains list, pass duration, custom challenge cards, Neighborly toggle, and Filmy Mode voice loudness baseline—are stored locally inside your browser profile via `chrome.storage.local`.
+## Optional voice processing
 
-Active timed passes are stored ephemerally in `chrome.storage.session` and are cleared automatically when the pass expires or when you close the browser.
+Filmy Mode uses push-to-talk to measure loudness and match the spoken answer. Social Block measures loudness and compares the recognized phrase in memory. It does not save recordings or transcripts. The extension first tries on-device speech recognition. If you opt in to browser voice, your browser’s speech provider may receive and process audio online under its own privacy terms. You can turn browser voice off or type your answers at any time. Microphone calibration in Settings analyzes loudness locally.
 
-## Microphone & Filmy Mode (push-to-talk)
+## Optional external destinations
 
-Filmy Mode is strictly push-to-talk:
-- Microphone access is used **only while you press and hold** the push-to-talk button (never in the background or always-on).
-- Audio frames are analyzed instantaneously in memory via the Web Audio API (`AnalyserNode.getFloatTimeDomainData`) to measure relative loudness, and **no audio is ever recorded or saved**.
-- By default, speech recognition enforces on-device processing (`SpeechRecognition.processLocally = true`). If your browser cannot download a local voice pack, you can either type the dialogue or explicitly opt in to your browser's built-in speech recognition.
+Importing a meme pack from a URL requests that URL. If a custom card uses a remote image, the browser requests the image when displaying it. Those servers receive normal web request data, including your IP address. Opening the optional Neighborly link navigates to the destination like any other link. Social Block does not attach your answers, blocked-site list, or profile data to the link.
 
-## Host permissions & local site icons
-
-Social Block requests access by default only to `instagram.com`, plus any additional domains you explicitly choose to add via the popup or Settings page. When displaying your blocked-site stack on the challenge screen, it uses bundled local brand icons or the browser's own local favicon cache (`favicon` permission) with zero external network requests.
+Social Block’s use of data received through Chrome APIs adheres to the Chrome Web Store User Data Policy, including the Limited Use requirements. The developers do not sell user data or use it for advertising or credit decisions.
 
 ## Contact
 
-Questions or issues can be filed at [github.com/ideepankarsharma2003/social-block/issues](https://github.com/ideepankarsharma2003/social-block/issues).
+For privacy questions, contact the developers through [Social Block’s GitHub issue tracker](https://github.com/ideepankarsharma2003/social-block/issues).
