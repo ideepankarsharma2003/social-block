@@ -6,7 +6,7 @@ Generate your store-ready `.zip` bundle anytime with:
 npm run package
 ```
 
-This runs the test suite (`npm test`), runs static asset & syntax verification (`npm run check`), and outputs `dist/social-block-v1.8.0.zip`.
+This runs the tests and static checks, then writes `dist/social-block-v<version>.zip` using the version in `extension/manifest.json`. Generate the listing images on macOS with `node scripts/generate-store-assets.mjs`. The output is in `dist/store-assets/`.
 
 ---
 
@@ -16,10 +16,10 @@ Microsoft Edge Add-ons charges **no developer registration fee** and installs cl
 
 1. Go to [Microsoft Partner Center — Edge Add-ons](https://partner.microsoft.com/dashboard/microsoftedge/overview) and sign in with a free Microsoft account.
 2. Click **Create new extension**.
-3. Upload `dist/social-block-v1.8.0.zip`.
+3. Upload the packaged ZIP from `dist/`.
 4. Fill in **Properties & Listing**:
    - **Category**: Productivity
-   - **Short description**: `Guess the dialogue. Get 25 minutes. Then the feed closes.`
+   - The store reads the short description from `extension/manifest.json`.
    - **Privacy Policy URL**: `https://github.com/ideepankarsharma2003/social-block/blob/main/PRIVACY.md`
 5. **Permission justifications** (paste when prompted):
    - `declarativeNetRequestWithHostAccess`: Redirects navigations for user-selected social sites (e.g. `instagram.com`) to the local challenge screen until a timed pass is granted.
@@ -36,10 +36,10 @@ Microsoft Edge Add-ons charges **no developer registration fee** and installs cl
 ## Option 2: Chrome Web Store (\$5 one-time registration fee)
 
 1. Go to the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole) (one-time \$5 Google registration fee).
-2. Click **New Item** and upload `dist/social-block-v1.8.0.zip`.
+2. Open the existing listing to update it, or choose **New Item** for a first submission. Upload the packaged ZIP from `dist/`.
 3. Under **Privacy practices**:
    - **Single purpose**: *“Put a short meme-dialogue pause before distracting social media feeds and enforce timed passes.”*
-   - Declare **No data collected** (all settings, passes, and optional on-device Filmy Mode processing stay strictly local).
+   - Disclose optional browser voice under **Personal communications**. If the user opts in, their browser's speech provider may process audio online. The developers receive no recordings, transcripts, or analytics.
    - Paste the permission justifications from Option 1 above.
    - Link your public `PRIVACY.md` URL.
 4. Add screenshots (1280×800) of the Challenge Gate, Popup, and Settings page, then submit for review.
@@ -49,12 +49,12 @@ Microsoft Edge Add-ons charges **no developer registration fee** and installs cl
 ## Option 3: Free Open-Source Distribution (GitHub Releases)
 
 If you want to distribute completely free with zero store gates:
-1. Tag a release on GitHub (`v1.8.0`).
-2. Attach `dist/social-block-v1.8.0.zip` to the GitHub Release.
-3. Users download and unzip it, then open `chrome://extensions` or `edge://extensions` → **Developer mode** → **Load unpacked**.
+1. Tag the commit that matches the packaged code using the manifest version, such as `v1.8.1`.
+2. Attach the versioned ZIP from `dist/` to the GitHub Release.
+3. Users can download and unzip it, then open `chrome://extensions` or `edge://extensions`, enable **Developer mode**, and select the folder containing `manifest.json` with **Load unpacked**.
 
 ---
 
-## Artwork / Copyright Note for Store Reviewers
+## Release artwork
 
-Card #1 (`main-barbaad`) uses `assets/cards/main-barbaad-raaz.jpg` (the *Raaz* 2002 meme template) with an original vector illustration fallback (`assets/cards/main-barbaad.svg`). If an automated or human store reviewer ever flags the movie still for copyright verification, you can swap Card #1's `image` back to `assets/cards/main-barbaad.svg` in `extension/lib/deck.js`, re-run `npm run package`, and resubmit.
+The built-in `main-barbaad` card uses the original illustration at `extension/assets/cards/main-barbaad.svg`. The release ZIP excludes the legacy movie still.

@@ -33,10 +33,9 @@ export const BUILTIN_CARDS = [
       "मे बर्बाद होना चाहता हूँ"
     ],
     hint: "starts with 'main barbaad...' — iconic raaz (2002) dialogue.",
-    image: "assets/cards/main-barbaad-raaz.jpg",
-    fallbackImage: "assets/cards/main-barbaad.svg",
+    image: "assets/cards/main-barbaad.svg",
     faceOverlay: true,
-    imageAlt: "Two-panel Raaz movie meme scene with Malini Sharma warning Aditya and Dino Morea replying calmly"
+    imageAlt: "Original illustration of dramatic rain and a silhouette facing a glowing phone"
   }
 ];
 

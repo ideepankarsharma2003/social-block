@@ -20,7 +20,7 @@ if (fs.existsSync(outPath)) {
   fs.unlinkSync(outPath);
 }
 
-execFileSync("zip", ["-r", outPath, ".", "-x", "*.DS_Store"], {
+execFileSync("zip", ["-r", outPath, ".", "-x", "*.DS_Store", "assets/cards/main-barbaad-raaz.jpg"], {
   cwd: EXT,
   stdio: "inherit"
 });

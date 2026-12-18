@@ -1,8 +1,9 @@
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import zlib from "node:zlib";
 import { BRAND_ICON_SVGS } from "../extension/lib/site-icons.js";
 
@@ -11,6 +12,7 @@ const EXT_DIR = path.join(ROOT, "extension");
 const OUT_DIR = path.join(ROOT, "dist", "store-assets");
 
 const CHROME_PATH = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const runBrowser = promisify(execFile);
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -195,7 +197,7 @@ function renderGateScreenshotHtml() {
     <main class="gate-card">
       <section class="meme-stage">
         <div class="poster-frame">
-          <img src="/assets/cards/main-barbaad-raaz.jpg" alt="" class="poster-img" />
+          <img src="/assets/cards/main-barbaad.svg" alt="" class="poster-img" />
           <div class="poster-vignette"></div>
           <div class="face-icon-stack">
             <div class="stack-icon-tile is-brand-tile" data-depth="3"><img src="${rd}" alt="" /></div>
@@ -233,7 +235,7 @@ function renderGateScreenshotHtml() {
         <section class="filmy-panel">
           <div class="filmy-panel-top">
             <span class="filmy-badge">filmy mode · on-device hi-IN</span>
-            <span class="filmy-legend is-normal">normal · 10 min</span>
+            <span class="filmy-legend is-normal">13 min · 62%</span>
           </div>
           <div class="voice-bars is-live">
             <span class="vbar"></span><span class="vbar"></span><span class="vbar"></span><span class="vbar"></span>
@@ -245,16 +247,17 @@ function renderGateScreenshotHtml() {
             <div class="barbaadi-track">
               <div class="barbaadi-fill"></div>
               <div class="barbaadi-peak is-visible"></div>
-              <span class="zone-tick tick-normal"></span>
-              <span class="zone-tick tick-filmy"></span>
             </div>
             <div class="zone-labels">
-              <span class="zlabel" data-zone="quiet">quiet · 1m</span>
-              <span class="zlabel" data-zone="normal">normal · 10m</span>
-              <span class="zlabel" data-zone="full-filmy">loud · 20m</span>
+              <span class="zlabel zlabel-min">min · 1m</span>
+              <span class="zlabel zlabel-mid">~13m</span>
+              <span class="zlabel zlabel-max">max · 20m</span>
             </div>
           </div>
-          <button type="button" class="filmy-hold-btn is-recording">listening... release when done</button>
+          <button type="button" class="filmy-hold-btn is-recording">
+            <span>listening… release</span>
+            <kbd class="shortcut-kbd">Space</kbd>
+          </button>
           <p class="filmy-transcript">heard: "main barbaad hona chahta hoon"</p>
         </section>
 
@@ -507,7 +510,7 @@ function renderPopupOverlayScreenshotHtml() {
                 <div class="f-line" style="width:26%;opacity:0.55;"></div>
               </div>
             </div>
-            <div class="f-media">unlocked for this session · closes automatically at 00:00</div>
+            <div class="f-media">unlocked for this pass · returns to the challenge at 00:00</div>
           </div>
           <div class="side-col">
             <div class="s-box"></div>
@@ -521,7 +524,7 @@ function renderPopupOverlayScreenshotHtml() {
           </div>
           <div class="caption-overlay">
             <strong>Always visible while your pass is active</strong>
-            <span>Drag anywhere on the page · Lock early in one click · Closes all open tabs on expiry</span>
+            <span>Drag the timer · Lock early in one click · Open tabs for this site return to the challenge on expiry</span>
           </div>
         </div>
       </div>
@@ -635,7 +638,7 @@ function renderSettingsScreenshotHtml() {
         <div class="filmy-header">
           <div>
             <h2>Filmy Mode (Voice Challenge)</h2>
-            <p class="section-desc" style="margin-bottom:0;">Works out of the box with built-in volume levels (quiet 1m · normal 10m · loud 20m). Push-to-talk only · no audio saved.</p>
+            <p class="section-desc" style="margin-bottom:0;">Scales pass duration continuously with voice intensity (1–20 min configurable limits, no fixed slabs) · Hold Space (customizable) · Push-to-talk only, no audio saved.</p>
           </div>
           <span class="free-badge">100% free</span>
         </div>
@@ -741,7 +744,7 @@ function renderSmallPromoHtml() {
     <div class="pills">
       <span class="pill">filmy mode voice</span>
       <span class="pill">live timer pill</span>
-      <span class="pill">100% local</span>
+      <span class="pill">custom block list</span>
     </div>
   </div>
 </body>
@@ -917,20 +920,20 @@ function renderMarqueePromoHtml() {
       <div class="brand">
         <img src="/assets/icons/icon128.png" width="52" height="52" alt="" />
         <span class="word">social block</span>
-        <span class="badge">open source · v1.7</span>
+        <span class="badge">open source</span>
       </div>
       <h1>guess the dialogue.<br/><span>get 25 minutes.</span><br/>then the feed closes.</h1>
       <p class="sub">Put a playful Bollywood meme pause before Instagram and distracting feeds — speak in Filmy Mode or type to earn a shared timed pass.</p>
       <div class="features">
         <span class="feat">filmy mode voice meter</span>
         <span class="feat">live floating timer</span>
-        <span class="feat">100% local privacy</span>
+        <span class="feat">custom block list</span>
       </div>
     </div>
 
     <div class="stage">
       <div class="poster">
-        <img class="bg" src="/assets/cards/main-barbaad-raaz.jpg" alt="" />
+        <img class="bg" src="/assets/cards/main-barbaad.svg" alt="" />
         <div class="stack">
           <div class="tile t3"><img src="${rd}" alt="" /></div>
           <div class="tile t2"><img src="${yt}" alt="" /></div>
@@ -943,7 +946,7 @@ function renderMarqueePromoHtml() {
         <div class="mini-title">finish the dialogue before you open <span>instagram</span></div>
         <div class="blanks">____ _______ ____ ______ ____</div>
         <div class="meter-card">
-          <div class="meter-lbl"><span>barbaadi meter</span><span>normal · 10m</span></div>
+          <div class="meter-lbl"><span>barbaadi meter</span><span>62% · 13m</span></div>
           <div class="track"><div class="fill"></div></div>
         </div>
         <div class="pill-timer"><span>● 23:42 left</span><span>Lock now</span></div>
@@ -1015,7 +1018,7 @@ async function main() {
     for (const target of targets) {
       const tmpPng = path.join(OUT_DIR, `${target.name}.tmp.png`);
       const outJpg = path.join(OUT_DIR, `${target.name}.jpg`);
-      execFileSync(
+      await runBrowser(
         CHROME_PATH,
         [
           "--headless=new",
@@ -1029,7 +1032,7 @@ async function main() {
           `--screenshot=${tmpPng}`,
           `${baseUrl}${target.route}`
         ],
-        { stdio: "pipe" }
+        { timeout: 30000 }
       );
 
       execFileSync(
@@ -1037,7 +1040,7 @@ async function main() {
         ["-s", "format", "jpeg", "-s", "formatOptions", "94", tmpPng, "--out", outJpg],
         { stdio: "pipe" }
       );
-      fs.unlinkSync(tmpPng);
+      fs.renameSync(tmpPng, path.join(OUT_DIR, `${target.name}.png`));
       console.log(`Generated ${outJpg} (${target.width}x${target.height})`);
     }
   } finally {

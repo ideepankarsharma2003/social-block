@@ -11,7 +11,7 @@ import {
 test("built-in deck has only the single Raaz main-barbaad card and serves it first", () => {
   assert.equal(BUILTIN_CARDS.length, 1);
   assert.equal(BUILTIN_CARDS[0].id, "main-barbaad");
-  assert.equal(BUILTIN_CARDS[0].image, "assets/cards/main-barbaad-raaz.jpg");
+  assert.equal(BUILTIN_CARDS[0].image, "assets/cards/main-barbaad.svg");
 
   const res = pickNextCard({
     cards: BUILTIN_CARDS,

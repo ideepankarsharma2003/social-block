@@ -1,6 +1,6 @@
 {
   "name": "social-block",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "description": "Guess the dialogue. Get 25 minutes. Then the feed closes. Open-source MV3 extension for Chrome and Microsoft Edge.",
   "type": "module",
   "license": "MIT",

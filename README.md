@@ -1,40 +1,44 @@
-# Social Block
+# <img src="extension/assets/icons/icon128.png" width="38" height="38" alt=""> Social Block
 
 **Guess the dialogue. Get 25 minutes. Then the feed closes.**
 
-Social Block is an open-source Manifest V3 browser extension for **Google Chrome** and **Microsoft Edge**, part of the [Neighborly Suite](https://yourneighborly.com/about#neighborly-suite). Instead of lecturing you about screen time, it puts a short, playful meme-dialogue pause between clicking a social link and landing in the feed.
+Social Block is an open-source extension for **Google Chrome** and **Microsoft Edge**. It puts a short dialogue challenge in front of distracting websites and opens the original page for a timed break when you solve it. It's part of the [Neighborly Suite](https://yourneighborly.com/about#neighborly-suite).
+
+![Social Block banner showing the dialogue challenge, voice meter, and countdown](docs/images/social-block-banner.jpg)
+
+**[Download Social Block v1.8.1](https://github.com/ideepankarsharma2003/social-block/releases/download/v1.8.1/social-block-v1.8.1.zip)** · [Release notes](https://github.com/ideepankarsharma2003/social-block/releases/tag/v1.8.1) · [Privacy policy](PRIVACY.md) · [Report an issue](https://github.com/ideepankarsharma2003/social-block/issues)
+
+The Chrome Web Store and Microsoft Edge Add-ons submissions are in review. The GitHub download is available now.
+
+## Install from GitHub
+
+1. Download and unzip [Social Block v1.8.1](https://github.com/ideepankarsharma2003/social-block/releases/download/v1.8.1/social-block-v1.8.1.zip).
+2. Open `chrome://extensions` in Chrome or `edge://extensions` in Edge.
+3. Enable **Developer mode**, then choose **Load unpacked**.
+4. Select the extracted folder containing `manifest.json`. If you cloned the repository, select its `extension/` folder.
 
 ## How it works
 
-1. **Hit the gate**: Opening `instagram.com` (or a direct Reel link, bookmark, or any site you add to your blocklist) shows a local challenge screen before the site loads.
-2. **Finish the dialogue**: Type the missing line (e.g. `main barbaad hona chahta hoon` or `mai barbad hona chahta hu`). Capitalization, punctuation, and extra spaces don't matter. Wrong guesses reveal progressive hints with zero timeouts or lockouts. Every card also has an accessible text-only clue for keyboards and screen readers.
-3. **Get a timed pass**: A correct guess unlocks the exact page or Reel you wanted for **25 minutes** (configurable in Settings). The pass is shared across your browser profile — opening a second tab or refreshing never resets the clock.
-4. **Time's up**: When the pass expires (or if your laptop sleeps past the deadline, or you click **Lock now** in the toolbar popup), all open tabs on that site return to the gate. Quitting and reopening the browser also ends any active pass.
-5. **Optional Filmy Mode (push-to-talk + Space shortcut)**: Works out of the box with built-in volume levels (plus optional mic calibration in Settings). Hold `Space` anywhere on the gate screen (or change the shortcut key in Settings) or hold the button to speak the dialogue into the **Barbaadi Meter**. Pass duration scales continuously with your voice intensity between your chosen lower and upper limits (default **1–20 min**: whisper ≈ 1 min, normal speech ≈ 5 min, full scream = 20 min; claps or wrong lines get 0 min). Uses strictly on-device speech recognition (`processLocally = true`) or opt-in free browser speech with zero saved audio—falling back automatically to typing.
-6. **Live floating pass timer**: While a pass is active on Instagram (or any blocked site), a draggable floating countdown pill stays visible on top of the page showing `MM:SS left` and a 1-click **Lock** button.
-7. **Optional Neighborly off-ramp**: The gate offers a secondary *"find something to do nearby"* link (defaults to `https://yourneighborly.com`, configurable in Settings) that opens Neighborly instead of unlocking your feed — with no Neighborly account, location, or browsing data shared.
+1. **Open a blocked site.** Instagram is included by default. Add or remove domains from the toolbar popup or Settings.
+2. **Finish the dialogue.** Type the missing line to continue. Wrong guesses reveal hints, and each card includes a text clue.
+3. **Take a timed break.** A correct typed answer reopens the exact page you were trying to visit. The default pass is **25 minutes**, shared across tabs for that site, and you can change the duration in Settings.
+4. **See when time runs out.** The toolbar and draggable on-page timer show the time left. Use **Lock now** to end the pass early. Open tabs for the site return to the challenge when the pass ends.
+
+**Filmy Mode** adds optional push-to-talk on supported browsers. Hold `Space` or your chosen shortcut to speak the answer. The Barbaadi Meter maps your voice intensity to a configurable pass duration, from **1 to 20 minutes** by default. The gate can also offer an optional link to find something to do nearby through Neighborly.
+
+### Interface preview
+
+![Instagram dialogue challenge with a text clue and the Filmy Mode push-to-talk controls](docs/images/dialogue-challenge.jpg)
+
+| Toolbar popup and floating countdown | Blocked sites and pass settings |
+| --- | --- |
+| ![Social Block popup with an active pass next to a page with a floating Lock button](docs/images/active-pass.jpg) | ![Settings showing a list of blocked sites and the available timed pass durations](docs/images/settings.jpg) |
 
 ## Local-by-default privacy
 
-- All settings, custom cards, and pass timers live locally in your browser (`chrome.storage.local` & `chrome.storage.session`).
-- Zero analytics, zero background network calls, and zero collection of typed answers, DMs, or feed content.
-- Host access is requested **only** for `instagram.com` by default and any extra domains you explicitly choose to add.
-
-## Install locally (Chrome & Edge)
-
-No build step is required. Download and unzip the latest package from [GitHub Releases](https://github.com/ideepankarsharma2003/social-block/releases/latest), or clone this repository and load the `extension/` folder directly:
-
-### Google Chrome
-1. Open `chrome://extensions`
-2. Enable **Developer mode** (top-right toggle)
-3. Click **Load unpacked**
-4. Select the `extension/` directory in this repository
-
-### Microsoft Edge
-1. Open `edge://extensions`
-2. Enable **Developer mode** (left sidebar toggle)
-3. Click **Load unpacked**
-4. Select the `extension/` directory in this repository
+- Settings, custom cards, and active passes stay in your browser. Social Block's developers receive no analytics, recordings, or browsing history.
+- Site access is limited to Instagram and additional domains you choose to add.
+- Filmy Mode tries on-device speech recognition first. If you opt in to browser voice, your browser's speech provider may process audio online. Typing is always available. [Privacy policy](PRIVACY.md)
 
 ## 1-minute verification checklist
 
@@ -73,16 +77,16 @@ You can create custom cards directly in **Settings**, or import/export `.json` m
 
 ## Development & tests
 
-Requires Node.js (tested on Node 25, zero external npm dependencies):
+Requires Node.js. The project has no external npm dependencies.
 
 ```bash
-npm test      # Run unit & lifecycle tests
-npm run check # Verify manifest, icons, card assets, and JS syntax
-npm run package # Test, verify, and build dist/social-block-v1.8.0.zip
+npm test
+npm run check
+npm run package
 ```
 
-See [PUBLISHING.md](PUBLISHING.md) for free store publishing (Microsoft Edge Add-ons & GitHub Releases) and Chrome Web Store submission steps, and [PRIVACY.md](PRIVACY.md) for the store-ready privacy policy.
+Packaging runs the tests and static checks, then writes `dist/social-block-v1.8.1.zip`. [Publishing guide](PUBLISHING.md)
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+[MIT License](LICENSE)
