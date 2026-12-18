@@ -28,7 +28,9 @@ The Chrome Web Store and Microsoft Edge Add-ons submissions are in review. The G
 
 ### Interface preview
 
-![Instagram dialogue challenge with a text clue and the Filmy Mode push-to-talk controls](docs/images/dialogue-challenge.jpg)
+![Early Social Block demo showing the rain scene from Raaz next to the Filmy Mode dialogue challenge](docs/images/raaz-demo.png)
+
+*Early demo featuring the rain scene from Raaz (2002) that inspired the dialogue challenge.* [See the version 1.8.1 challenge screen](docs/images/dialogue-challenge.jpg).
 
 | Toolbar popup and floating countdown | Blocked sites and pass settings |
 | --- | --- |
