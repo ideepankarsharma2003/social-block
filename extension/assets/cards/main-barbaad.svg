@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-label="Dramatic cinema spotlight and rain silhouette facing a glowing phone">
+  <defs>
+    <linearGradient id="bg-mb" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#141122"/>
+      <stop offset="65%" stop-color="#2a1628"/>
+      <stop offset="100%" stop-color="#120d16"/>
+    </linearGradient>
+    <linearGradient id="beam-mb" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#ffd584" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#e04347" stop-opacity="0.03"/>
+    </linearGradient>
+    <linearGradient id="phone-glow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ff6b6b"/>
+      <stop offset="50%" stop-color="#f77737"/>
+      <stop offset="100%" stop-color="#833ab4"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="400" fill="url(#bg-mb)"/>
+  <!-- Cinema spotlight cone -->
+  <polygon points="320,-10 120,400 520,400" fill="url(#beam-mb)"/>
+  <!-- Stage floor reflection -->
+  <ellipse cx="320" cy="348" rx="220" ry="26" fill="#0d0812" opacity="0.8"/>
+  <ellipse cx="320" cy="348" rx="145" ry="13" fill="#ff9f68" opacity="0.22"/>
+  <!-- Falling dramatic rain streaks -->
+  <g stroke="#d8e3ff" stroke-width="2" stroke-linecap="round" opacity="0.32">
+    <line x1="90" y1="30" x2="65" y2="95"/>
+    <line x1="155" y1="80" x2="132" y2="140"/>
+    <line x1="210" y1="20" x2="185" y2="88"/>
+    <line x1="260" y1="115" x2="238" y2="175"/>
+    <line x1="415" y1="45" x2="392" y2="108"/>
+    <line x1="480" y1="95" x2="455" y2="165"/>
+    <line x1="545" y1="35" x2="520" y2="105"/>
+    <line x1="125" y1="210" x2="102" y2="275"/>
+    <line x1="510" y1="215" x2="486" y2="280"/>
+    <line x1="575" y1="155" x2="554" y2="215"/>
+  </g>
+  <!-- Dramatic silhouette with arms spread wide -->
+  <g fill="#120b16">
+    <!-- Torso and coat -->
+    <path d="M278 344 L290 212 L350 212 L362 344 Z"/>
+    <!-- Left outstretched arm -->
+    <path d="M292 222 L192 170 L200 155 L298 206 Z"/>
+    <!-- Right outstretched arm -->
+    <path d="M348 222 L448 170 L440 155 L342 206 Z"/>
+    <!-- Head tilted slightly up -->
+    <circle cx="320" cy="176" r="24"/>
+    <!-- Dramatic collar -->
+    <path d="M296 208 L320 228 L344 208 Z" fill="#2c1726"/>
+  </g>
+  <!-- Floating glowing phone temptation in front -->
+  <g transform="translate(465, 118) rotate(8)">
+    <rect x="-28" y="-44" width="56" height="92" rx="11" fill="#18121f" stroke="#ffd29d" stroke-width="2.5"/>
+    <rect x="-22" y="-36" width="44" height="72" rx="7" fill="url(#phone-glow)"/>
+    <polygon points="-5,-6 12,3 -5,12" fill="#ffffff" opacity="0.92"/>
+  </g>
+  <!-- Rain splashes on floor -->
+  <g fill="none" stroke="#ffd29d" stroke-width="1.6" opacity="0.45">
+    <ellipse cx="180" cy="356" rx="16" ry="4"/>
+    <ellipse cx="458" cy="354" rx="18" ry="4.5"/>
+  </g>
+</svg>

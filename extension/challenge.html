@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Social Block — pause before the feed</title>
+  <link rel="stylesheet" href="challenge.css" />
+</head>
+<body>
+  <div class="theater-bg" aria-hidden="true">
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+  </div>
+
+  <div class="page-shell">
+    <header class="top-bar">
+      <div class="brand-cluster">
+        <img src="assets/icons/icon32.png" alt="" class="brand-icon" width="22" height="22" />
+        <span class="wordmark">social block</span>
+        <span class="site-pill" id="site-pill">instagram.com · blocked</span>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="ghost-btn" id="different-meme-btn">different meme ↻</button>
+        <button type="button" class="ghost-btn" id="open-settings-btn">settings</button>
+      </div>
+    </header>
+
+    <main class="gate-card" role="main" aria-labelledby="gate-heading">
+      <!-- Left visual stage: crisp 1:1 framed meme still + caption -->
+      <section class="meme-stage" aria-label="Meme prompt">
+        <div class="poster-frame" id="poster-frame">
+          <img id="card-image" src="assets/cards/main-barbaad-raaz.jpg" alt="" class="poster-img" />
+          <div class="poster-rain" aria-hidden="true"></div>
+          <div class="poster-vignette" aria-hidden="true"></div>
+          <div id="face-icon-stack" class="face-icon-stack" aria-hidden="true" hidden></div>
+          <span class="category-tag" id="card-category">bollywood</span>
+        </div>
+        <p class="setup-caption" id="card-setup"></p>
+      </section>
+
+      <!-- Right interaction stage: prompt, unified challenge mode, and Neighborly off-ramp -->
+      <div class="interaction-stage">
+        <div class="stage-header">
+          <h1 id="gate-heading" class="gate-heading">
+            finish the dialogue before you open <span id="site-name">instagram</span>
+          </h1>
+          <p class="target-preview" id="target-preview" hidden></p>
+        </div>
+
+        <div class="prompt-strip">
+          <p class="dialogue-blanks" id="card-blanks" aria-hidden="true"></p>
+          <div class="clue-box" id="card-clue-box">
+            <span class="clue-label">clue</span>
+            <p class="clue-text" id="card-clue"></p>
+          </div>
+        </div>
+
+        <!-- Unified Segmented Mode Switcher (shown when Filmy Mode is enabled) -->
+        <div id="mode-switcher" class="mode-switcher" role="tablist" aria-label="Challenge input method" hidden>
+          <button type="button" role="tab" id="mode-tab-voice" class="mode-tab" aria-selected="false" aria-controls="filmy-panel">
+            <span class="mode-dot" aria-hidden="true"></span>
+            <span>speak (filmy mode)</span>
+          </button>
+          <button type="button" role="tab" id="mode-tab-type" class="mode-tab is-active" aria-selected="true" aria-controls="answer-form">
+            <span>type dialogue</span>
+          </button>
+        </div>
+
+        <section id="filmy-panel" class="filmy-panel" role="tabpanel" aria-labelledby="mode-tab-voice" hidden>
+          <div class="filmy-panel-top">
+            <span class="filmy-badge" id="filmy-badge">filmy mode · push-to-talk</span>
+            <span id="filmy-tier-legend" class="filmy-legend">quiet 1m · normal 10m · loud 20m</span>
+          </div>
+
+          <div id="filmy-unavailable-box" class="filmy-notice" hidden>
+            <p id="filmy-unavailable-msg"></p>
+            <div class="filmy-alt-actions">
+              <button type="button" id="filmy-install-pack-btn" class="ghost-btn" hidden>
+                download free on-device voice pack
+              </button>
+              <button type="button" id="filmy-use-browser-voice-btn" class="lime-outline-btn" hidden>
+                use free browser voice instead
+              </button>
+            </div>
+            <p id="filmy-browser-voice-note" class="filmy-alt-note" hidden>
+              uses your browser’s free built-in speech recognition · no paid plan, no audio saved
+            </p>
+          </div>
+
+          <div id="filmy-ready-box" hidden>
+            <div id="voice-bars" class="voice-bars" aria-hidden="true">
+              <span class="vbar"></span><span class="vbar"></span><span class="vbar"></span><span class="vbar"></span>
+              <span class="vbar"></span><span class="vbar"></span><span class="vbar"></span><span class="vbar"></span>
+              <span class="vbar"></span><span class="vbar"></span><span class="vbar"></span><span class="vbar"></span>
+              <span class="vbar"></span><span class="vbar"></span><span class="vbar"></span><span class="vbar"></span>
+            </div>
+
+            <div id="barbaadi-meter-wrap" class="barbaadi-meter-wrap" aria-label="Barbaadi loudness meter">
+              <div class="barbaadi-track">
+                <div id="barbaadi-fill" class="barbaadi-fill"></div>
+                <div id="barbaadi-peak" class="barbaadi-peak"></div>
+                <span class="zone-tick tick-normal" title="Normal (10 min)"></span>
+                <span class="zone-tick tick-filmy" title="Loud / Full Filmy (20 min)"></span>
+              </div>
+              <div class="zone-labels">
+                <span class="zlabel" data-zone="quiet">quiet · 1m</span>
+                <span class="zlabel" data-zone="normal">normal · 10m</span>
+                <span class="zlabel" data-zone="full-filmy">loud · 20m</span>
+              </div>
+            </div>
+
+            <button type="button" id="filmy-hold-btn" class="filmy-hold-btn">
+              hold to speak dialogue
+            </button>
+            <p id="filmy-transcript-preview" class="filmy-transcript" aria-live="polite"></p>
+          </div>
+
+          <div id="filmy-feedback" class="feedback-region" role="status" aria-live="polite"></div>
+        </section>
+
+        <form id="answer-form" class="answer-form" role="tabpanel" aria-labelledby="mode-tab-type" novalidate>
+          <label for="answer-input" class="sr-only">Type the missing dialogue</label>
+          <div class="input-row">
+            <input
+              id="answer-input"
+              type="text"
+              autocomplete="off"
+              autocapitalize="none"
+              spellcheck="false"
+              placeholder="type the dialogue..."
+              aria-describedby="card-clue feedback-region"
+              required
+            />
+            <button type="submit" id="unlock-btn" class="primary-btn">
+              unlock for 25 min
+            </button>
+          </div>
+
+          <div id="feedback-region" class="feedback-region" role="status" aria-live="polite"></div>
+        </form>
+
+        <section id="neighborly-section" class="neighborly-section" hidden>
+          <div class="or-divider"><span>or touch grass instead</span></div>
+          <a id="neighborly-link" href="https://yourneighborly.com" class="neighborly-btn">
+            <span class="neighborly-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9.5"></circle>
+                <circle cx="12" cy="8" r="1.4" fill="currentColor"></circle>
+                <circle cx="8.5" cy="14.5" r="1.4" fill="currentColor"></circle>
+                <circle cx="15.5" cy="14.5" r="1.4" fill="currentColor"></circle>
+                <path d="M12 8L8.5 14.5h7L12 8z"></path>
+              </svg>
+            </span>
+            <span class="neighborly-copy">
+              <strong>find something to do nearby</strong>
+              <small>yourneighborly.com · no account or data shared</small>
+            </span>
+            <span class="neighborly-arrow" aria-hidden="true">↗</span>
+          </a>
+          <p class="privacy-note">
+            leaves the feed blocked and opens local real-world plans instead
+          </p>
+        </section>
+
+        <section id="no-target-notice" class="no-target-notice" hidden>
+          <p>preview mode — open any blocked site to trigger a timed pass, or customize your blocklist in settings.</p>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="challenge.js"></script>
+</body>
+</html>

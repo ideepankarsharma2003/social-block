@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Social Block — Settings</title>
+  <link rel="stylesheet" href="options.css" />
+</head>
+<body>
+  <div id="save-toast" class="save-toast" role="status" aria-live="polite" hidden>Saved</div>
+
+  <div class="options-layout">
+    <aside class="nav-rail" aria-label="Settings sections">
+      <div class="brand">
+        <img src="assets/icons/icon48.png" alt="Social Block" width="34" height="34" />
+        <div>
+          <h1>Social Block</h1>
+          <p class="subtitle">Pause before the feed</p>
+        </div>
+      </div>
+
+      <nav id="options-nav" class="options-nav">
+        <a href="#sites-heading" class="nav-link is-active">Blocked Sites</a>
+        <a href="#duration-heading" class="nav-link">Pass Duration</a>
+        <a href="#neighborly-heading" class="nav-link">Neighborly</a>
+        <a href="#filmy-heading" class="nav-link">Filmy Mode</a>
+        <a href="#deck-heading" class="nav-link">Meme Deck</a>
+        <a href="#privacy-heading" class="nav-link">Privacy</a>
+      </nav>
+
+      <a href="challenge.html" id="preview-gate-btn" class="preview-gate-link" target="_blank" rel="noopener">
+        Preview gate ↗
+      </a>
+    </aside>
+
+    <main class="options-shell">
+      <!-- 1. Blocked Sites -->
+      <section class="card" aria-labelledby="sites-heading">
+        <h2 id="sites-heading">Blocked Sites</h2>
+        <p class="section-desc">
+          Navigations and direct links to these domains hit the meme gate until you earn a timed pass.
+          Permissions are requested only for the sites you add.
+        </p>
+
+        <form id="add-domain-form" class="inline-form">
+          <input
+            id="domain-input"
+            type="text"
+            placeholder="Add domain (e.g. x.com, reddit.com)"
+            aria-label="Domain to block"
+          />
+          <button type="submit" class="btn-primary">Add site</button>
+        </form>
+        <p id="domain-error" class="error-msg" hidden></p>
+
+        <div class="quick-chips" id="quick-add-chips">
+          <span class="chip-label">Quick add:</span>
+          <button type="button" class="chip-btn" data-domain="x.com">+ x.com</button>
+          <button type="button" class="chip-btn" data-domain="reddit.com">+ reddit.com</button>
+          <button type="button" class="chip-btn" data-domain="youtube.com">+ youtube.com</button>
+          <button type="button" class="chip-btn" data-domain="tiktok.com">+ tiktok.com</button>
+          <button type="button" class="chip-btn" data-domain="facebook.com">+ facebook.com</button>
+        </div>
+
+        <ul id="sites-list" class="sites-list"></ul>
+      </section>
+
+      <!-- 2. Pass Duration -->
+      <section class="card" aria-labelledby="duration-heading">
+        <h2 id="duration-heading">Pass Duration</h2>
+        <p class="section-desc">
+          How long a solved meme unlocks a site in this browser profile.
+          <strong>Changing duration applies to your next pass, not one already running.</strong>
+        </p>
+
+        <div class="duration-row">
+          <div class="preset-group" id="duration-presets">
+            <button type="button" class="preset-btn" data-minutes="1">1 min (test)</button>
+            <button type="button" class="preset-btn" data-minutes="10">10 min</button>
+            <button type="button" class="preset-btn" data-minutes="20">20 min</button>
+            <button type="button" class="preset-btn" data-minutes="25">25 min</button>
+            <button type="button" class="preset-btn" data-minutes="30">30 min</button>
+          </div>
+
+          <label class="custom-duration">
+            <span>Custom (min):</span>
+            <input id="custom-duration-input" type="number" min="1" max="120" value="25" />
+            <button type="button" id="save-duration-btn" class="btn-secondary">Apply</button>
+          </label>
+        </div>
+      </section>
+
+      <!-- 3. Neighborly Integration -->
+      <section class="card" aria-labelledby="neighborly-heading">
+        <h2 id="neighborly-heading">Neighborly Gate Option</h2>
+        <p class="section-desc">
+          Offer a low-pressure off-ramp on the gate screen: <em>“find something to do nearby”</em> instead of opening the feed.
+        </p>
+
+        <div class="switch-row">
+          <label for="neighborly-enabled-checkbox" class="switch-copy">
+            Show “find something to do nearby” on the challenge gate
+          </label>
+          <label class="switch">
+            <input type="checkbox" id="neighborly-enabled-checkbox" />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <form id="neighborly-url-form" class="inline-form spaced-top">
+          <input
+            id="neighborly-url-input"
+            type="url"
+            placeholder="https://yourneighborly.com"
+            aria-label="Neighborly URL"
+          />
+          <button type="submit" class="btn-secondary">Update URL</button>
+        </form>
+        <p id="neighborly-error" class="error-msg" hidden></p>
+        <p class="privacy-callout">
+          No Neighborly account, location, or browsing data is ever shared.
+        </p>
+      </section>
+
+      <!-- 3b. Filmy Mode (Optional Voice Challenge) -->
+      <section class="card" aria-labelledby="filmy-heading">
+        <div class="filmy-header">
+          <div>
+            <h2 id="filmy-heading">Filmy Mode (Voice Challenge)</h2>
+            <p class="section-desc">
+              Hold to speak the dialogue instead of typing. Your delivery picks the pass:
+              <strong>quiet = 1 min · normal = 10 min · loud (full filmy) = 20 min</strong>.
+              A loud clap or wrong dialogue gets 0 min.
+            </p>
+          </div>
+          <span class="free-badge">100% free</span>
+        </div>
+
+        <div class="switch-stack">
+          <div class="switch-row">
+            <label for="filmy-enabled-checkbox" class="switch-copy">
+              Enable Filmy Mode on the gate screen (push-to-talk, never always-on)
+            </label>
+            <label class="switch">
+              <input type="checkbox" id="filmy-enabled-checkbox" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="switch-row" id="filmy-browser-speech-row">
+            <label for="filmy-browser-speech-checkbox" class="switch-copy">
+              Allow free built-in browser speech recognition when on-device voice pack isn’t available
+            </label>
+            <label class="switch">
+              <input type="checkbox" id="filmy-browser-speech-checkbox" />
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="filmy-setup-grid" id="filmy-setup-grid">
+          <div class="filmy-box">
+            <h3>1. On-device voice support</h3>
+            <div class="speech-status-list">
+              <div class="speech-status-row">
+                <span>Hindi (<code>hi-IN</code>)</span>
+                <strong id="hi-speech-status" class="speech-pill">Checking...</strong>
+                <button type="button" id="install-hi-btn" class="btn-secondary btn-xs" hidden>
+                  Install free pack
+                </button>
+              </div>
+              <div class="speech-status-row">
+                <span>English India (<code>en-IN</code>)</span>
+                <strong id="enin-speech-status" class="speech-pill">Checking...</strong>
+                <button type="button" id="install-enin-btn" class="btn-secondary btn-xs" hidden>
+                  Install free pack
+                </button>
+              </div>
+              <div class="speech-status-row">
+                <span>English US (<code>en-US</code>)</span>
+                <strong id="en-speech-status" class="speech-pill">Checking...</strong>
+                <button type="button" id="install-en-btn" class="btn-secondary btn-xs" hidden>
+                  Install free pack
+                </button>
+              </div>
+            </div>
+            <p class="privacy-callout">
+              Uses <code>SpeechRecognition.processLocally</code> first. If unavailable, use free browser voice or typing.
+            </p>
+          </div>
+
+          <div class="filmy-box">
+            <h3>2. Mic test &amp; optional calibration</h3>
+            <p class="section-desc compact">
+              Works out of the box with built-in volume levels (quiet 1m · normal 10m · loud 20m). Test your voice below — only calibrate if your mic runs unusually loud or quiet.
+            </p>
+            <div class="meter-track" aria-hidden="true">
+              <div id="settings-meter-fill" class="meter-fill"></div>
+            </div>
+            <div class="filmy-actions-row">
+              <button type="button" id="test-hindi-btn" class="btn-primary" hidden>
+                Hold to test dialogue
+              </button>
+            </div>
+            <p id="calibration-status" class="status-msg spaced-top" aria-live="polite"></p>
+            <details id="calibration-disclosure" class="calibration-disclosure">
+              <summary>Fine-tune mic sensitivity (optional)</summary>
+              <p class="section-desc compact spaced-top">
+                Hold and say <em>“main barbaad hona chahta hoon”</em> in your normal speaking voice to override the built-in thresholds.
+              </p>
+              <div class="filmy-actions-row">
+                <button type="button" id="calibrate-voice-btn" class="btn-secondary">
+                  Hold to calibrate custom baseline
+                </button>
+                <button type="button" id="reset-calibration-btn" class="btn-link-danger" hidden>
+                  Reset to built-in defaults
+                </button>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <p class="privacy-callout">
+          Push-to-talk only. No audio is saved or recorded by Social Block.
+        </p>
+      </section>
+
+      <!-- 4. Challenge Cards (Meme Deck) -->
+      <section class="card" aria-labelledby="deck-heading">
+        <div class="deck-header">
+          <div>
+            <div class="deck-title-row">
+              <h2 id="deck-heading">Challenge Cards</h2>
+              <span id="deck-count-badge" class="count-pill">1 active</span>
+            </div>
+            <p class="section-desc">
+              Starts with the iconic <em>Raaz</em> dialogue (<code>main barbaad hona chahta hoon</code>). You can also add or import custom meme cards below.
+            </p>
+          </div>
+          <div class="deck-tools">
+            <button type="button" id="toggle-create-card-btn" class="btn-primary">+ Create custom card</button>
+            <button type="button" id="export-pack-btn" class="btn-secondary">Export JSON</button>
+            <label class="btn-secondary file-btn">
+              Import JSON
+              <input type="file" id="import-file-input" accept="application/json,.json" hidden />
+            </label>
+          </div>
+        </div>
+
+        <details class="url-import-disclosure">
+          <summary>Import pack from HTTPS URL</summary>
+          <form id="import-url-form" class="inline-form spaced-top">
+            <input
+              id="import-url-input"
+              type="url"
+              placeholder="https://example.com/meme-pack.json"
+              aria-label="Import meme pack from HTTPS URL"
+            />
+            <button type="submit" class="btn-secondary">Import from URL</button>
+          </form>
+        </details>
+
+        <p id="deck-status-msg" class="status-msg" hidden></p>
+
+        <!-- Custom card builder -->
+        <form id="create-card-form" class="create-card-panel" hidden>
+          <h3>New Custom Meme Card</h3>
+          <div class="form-grid">
+            <label>
+              <span>Card title</span>
+              <input id="card-title-input" type="text" placeholder="e.g. chai break check" required />
+            </label>
+            <label>
+              <span>Setup caption</span>
+              <input id="card-setup-input" type="text" placeholder="e.g. reaching for reels at 3pm:" required />
+            </label>
+            <label class="full-span">
+              <span>Accessible text clue (shown on screen &amp; screen readers)</span>
+              <input id="card-clue-input" type="text" placeholder="e.g. iconic dialogue about touching grass" required />
+            </label>
+            <label class="full-span">
+              <span>Accepted answers (one spelling variant per line)</span>
+              <textarea id="card-answers-input" rows="3" placeholder="chai peene chale&#10;chai pine chale" required></textarea>
+            </label>
+            <label>
+              <span>Hint</span>
+              <input id="card-hint-input" type="text" placeholder="e.g. starts with 'chai...'" />
+            </label>
+            <label>
+              <span>Artwork preset or https:// image URL</span>
+              <input id="card-image-url-input" type="text" value="assets/cards/main-barbaad.svg" />
+            </label>
+            <label class="full-span">
+              <span>Or upload a local meme image (auto-resized under 300 KB)</span>
+              <input id="card-image-file-input" type="file" accept="image/*" />
+            </label>
+          </div>
+          <div class="form-actions">
+            <button type="button" id="cancel-card-btn" class="btn-secondary">Cancel</button>
+            <button type="submit" class="btn-primary">Save custom card</button>
+          </div>
+        </form>
+
+        <div id="cards-grid" class="cards-grid"></div>
+      </section>
+
+      <!-- 5. Local-by-default privacy summary -->
+      <section class="card privacy-summary" aria-labelledby="privacy-heading">
+        <h2 id="privacy-heading">Local by default</h2>
+        <p>
+          All preferences, custom cards, and active pass timers live locally inside your browser profile.
+          Social Block makes zero analytics calls, sends zero remote meme requests in the background,
+          and never reads or collects your typed answers, DMs, or feed content.
+          Quitting the browser ends any active pass.
+        </p>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="options.js"></script>
+</body>
+</html>

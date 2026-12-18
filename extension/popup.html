@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Social Block</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="popup-root">
+    <header class="popup-header">
+      <div class="header-left">
+        <img src="assets/icons/icon32.png" alt="Social Block" width="22" height="22" />
+        <span class="brand-name">social block</span>
+      </div>
+      <button type="button" id="open-options-btn" class="icon-btn" title="Settings" aria-label="Open settings">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </button>
+    </header>
+
+    <div class="tab-bar-wrap">
+      <nav class="tab-bar" role="tablist" aria-label="Popup views">
+        <button type="button" role="tab" id="tab-block" class="tab-btn is-active" aria-selected="true" aria-controls="panel-block">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            <path d="m9.5 9.5 5 5M14.5 9.5l-5 5"></path>
+          </svg>
+          <span>Block Sites</span>
+        </button>
+        <button type="button" role="tab" id="tab-focus" class="tab-btn" aria-selected="false" aria-controls="panel-focus">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"></circle>
+            <polyline points="12 7 12 12 15.5 14"></polyline>
+          </svg>
+          <span>Focus Mode</span>
+          <span id="focus-pass-badge" class="tab-badge" hidden>1</span>
+        </button>
+      </nav>
+    </div>
+
+    <main id="panel-block" class="tab-panel" role="tabpanel" aria-labelledby="tab-block">
+      <section class="site-hero">
+        <div id="site-avatar" class="site-avatar">
+          <img id="site-favicon" alt="" width="30" height="30" hidden />
+          <span id="site-monogram" class="site-monogram">IG</span>
+        </div>
+        <h1 id="current-domain" class="site-domain">instagram.com</h1>
+        <p id="current-status" class="site-status">Blocked</p>
+      </section>
+
+      <section id="active-pass-banner" class="pass-banner" hidden>
+        <div class="pass-meta">
+          <span class="pass-label">Pass active</span>
+          <strong id="pass-countdown" class="pass-countdown">24:59</strong>
+        </div>
+        <button type="button" id="lock-current-btn" class="lock-btn">Lock now</button>
+      </section>
+
+      <div class="action-stack">
+        <button type="button" id="change-sites-btn" class="pill-btn pill-soft" aria-expanded="false" aria-controls="inline-sites-drawer">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 20h9"></path>
+            <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+          </svg>
+          <span>Change blocked sites</span>
+          <svg class="chevron-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </button>
+
+        <div id="inline-sites-drawer" class="sites-drawer" hidden>
+          <form id="add-site-form" class="add-site-form">
+            <input
+              id="add-site-input"
+              type="text"
+              placeholder="add domain (e.g. x.com)"
+              autocomplete="off"
+              aria-label="Add domain to block"
+            />
+            <button type="submit" class="mini-add-btn">Add</button>
+          </form>
+          <p id="drawer-error" class="drawer-error" hidden></p>
+          <ul id="drawer-site-list" class="drawer-site-list"></ul>
+        </div>
+
+        <button type="button" id="toggle-site-btn" class="pill-btn pill-primary">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="14" rx="2"></rect>
+            <line x1="3" y1="8" x2="21" y2="8"></line>
+          </svg>
+          <span id="toggle-site-label">Unblock current site</span>
+        </button>
+      </div>
+    </main>
+
+    <section id="panel-focus" class="tab-panel" role="tabpanel" aria-labelledby="tab-focus" hidden>
+      <div class="focus-block">
+        <h2 class="section-title">Active Passes</h2>
+        <div id="active-passes-list" class="active-passes-list"></div>
+      </div>
+
+      <div class="focus-block">
+        <div class="section-header-row">
+          <h2 class="section-title">Pass Length</h2>
+          <span class="subtle-hint">Next pass</span>
+        </div>
+        <div id="duration-chips" class="duration-chips">
+          <button type="button" class="chip-btn" data-minutes="1">1m test</button>
+          <button type="button" class="chip-btn" data-minutes="10">10m</button>
+          <button type="button" class="chip-btn" data-minutes="20">20m</button>
+          <button type="button" class="chip-btn" data-minutes="25">25m</button>
+          <button type="button" class="chip-btn" data-minutes="30">30m</button>
+        </div>
+      </div>
+
+      <div class="focus-block neighborly-row">
+        <div>
+          <div class="toggle-title">Neighborly gate link</div>
+          <div class="toggle-sub">Show "find something to do nearby"</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="popup-neighborly-toggle" />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <button type="button" id="focus-settings-btn" class="pill-btn pill-soft">
+        Open full settings &amp; meme deck
+      </button>
+    </section>
+  </div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

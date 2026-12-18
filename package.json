@@ -1,0 +1,30 @@
+{
+  "name": "social-block",
+  "version": "1.7.0",
+  "description": "Guess the dialogue. Get 25 minutes. Then the feed closes. Open-source MV3 extension for Chrome and Microsoft Edge.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Deepankar Sharma",
+  "homepage": "https://github.com/ideepankarsharma2003/social-block#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ideepankarsharma2003/social-block.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ideepankarsharma2003/social-block/issues"
+  },
+  "keywords": [
+    "chrome-extension",
+    "edge-extension",
+    "manifest-v3",
+    "digital-wellbeing",
+    "focus",
+    "neighborly"
+  ],
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "check": "node scripts/verify.mjs",
+    "icons": "node scripts/generate-icons.mjs",
+    "package": "node scripts/package.mjs"
+  }
+}

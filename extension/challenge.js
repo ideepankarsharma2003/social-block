@@ -1,0 +1,673 @@
+import {
+  extractDomainFromUrl,
+  extractTargetUrl,
+  formatSitePromptName,
+  isValidHttpUrl
+} from "./lib/domains.js";
+import {
+  computeMeterLevel,
+  evaluateFilmyAttempt
+} from "./lib/filmy.js";
+import { getProgressiveHint, isAnswerCorrect } from "./lib/matching.js";
+import { getSiteIconSources, orderOverlayDomains } from "./lib/site-icons.js";
+import {
+  createAudioMeterSession,
+  installLocalSpeechPack,
+  resolveBestLocalSpeechLang,
+  startSpeechRecognition,
+  supportsStandardSpeechApi
+} from "./lib/speech.js";
+import { getSettings, saveSettings } from "./lib/storage.js";
+
+const sitePillEl = document.getElementById("site-pill");
+const siteNameEl = document.getElementById("site-name");
+const targetPreviewEl = document.getElementById("target-preview");
+const differentMemeBtn = document.getElementById("different-meme-btn");
+const openSettingsBtn = document.getElementById("open-settings-btn");
+const cardImageEl = document.getElementById("card-image");
+const posterFrameEl = document.getElementById("poster-frame");
+const faceIconStackEl = document.getElementById("face-icon-stack");
+const cardCategoryEl = document.getElementById("card-category");
+const cardSetupEl = document.getElementById("card-setup");
+const cardBlanksEl = document.getElementById("card-blanks");
+const cardClueEl = document.getElementById("card-clue");
+const answerFormEl = document.getElementById("answer-form");
+const answerInputEl = document.getElementById("answer-input");
+const unlockBtnEl = document.getElementById("unlock-btn");
+const feedbackRegionEl = document.getElementById("feedback-region");
+const neighborlySectionEl = document.getElementById("neighborly-section");
+const neighborlyLinkEl = document.getElementById("neighborly-link");
+const noTargetNoticeEl = document.getElementById("no-target-notice");
+
+// Mode switcher
+const modeSwitcherEl = document.getElementById("mode-switcher");
+const modeTabVoiceEl = document.getElementById("mode-tab-voice");
+const modeTabTypeEl = document.getElementById("mode-tab-type");
+
+// Filmy Mode elements
+const filmyPanelEl = document.getElementById("filmy-panel");
+const filmyBadgeEl = document.getElementById("filmy-badge");
+const filmyTierLegendEl = document.getElementById("filmy-tier-legend");
+const filmyUnavailableBoxEl = document.getElementById("filmy-unavailable-box");
+const filmyUnavailableMsgEl = document.getElementById("filmy-unavailable-msg");
+const filmyInstallPackBtnEl = document.getElementById("filmy-install-pack-btn");
+const filmyUseBrowserVoiceBtnEl = document.getElementById("filmy-use-browser-voice-btn");
+const filmyBrowserVoiceNoteEl = document.getElementById("filmy-browser-voice-note");
+const filmyReadyBoxEl = document.getElementById("filmy-ready-box");
+const voiceBarsEl = document.getElementById("voice-bars");
+const barbaadiMeterWrapEl = document.getElementById("barbaadi-meter-wrap");
+const barbaadiFillEl = document.getElementById("barbaadi-fill");
+const barbaadiPeakEl = document.getElementById("barbaadi-peak");
+const filmyHoldBtnEl = document.getElementById("filmy-hold-btn");
+const filmyTranscriptPreviewEl = document.getElementById("filmy-transcript-preview");
+const filmyFeedbackEl = document.getElementById("filmy-feedback");
+
+const MODE_PREF_KEY = "socialBlockGateMode";
+
+let currentCard = null;
+let wrongAttempts = 0;
+let targetUrl = null;
+let targetDomain = null;
+let activeBlockedDomains = ["instagram.com"];
+let filmyConfig = { enabled: true, allowBrowserSpeech: false, baselineRms: null };
+let resolvedSpeechLang = "hi-IN";
+let usingLocalSpeech = true;
+let activeMode = "type"; // "voice" | "type"
+
+function getPreferredSpeechLangs(card) {
+  return card?.speechLang === "en-US" ? ["en-US", "en-IN"] : ["hi-IN", "en-IN", "en-US"];
+}
+
+function setMode(mode, { persist = true } = {}) {
+  const effectiveMode = filmyConfig?.enabled ? mode : "type";
+  activeMode = effectiveMode;
+
+  if (persist && filmyConfig?.enabled) {
+    try {
+      sessionStorage.setItem(MODE_PREF_KEY, effectiveMode);
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  const isVoice = effectiveMode === "voice";
+  modeTabVoiceEl.classList.toggle("is-active", isVoice);
+  modeTabVoiceEl.setAttribute("aria-selected", String(isVoice));
+  modeTabTypeEl.classList.toggle("is-active", !isVoice);
+  modeTabTypeEl.setAttribute("aria-selected", String(!isVoice));
+
+  filmyPanelEl.hidden = !isVoice;
+  answerFormEl.hidden = isVoice;
+
+  if (isVoice) {
+    feedbackRegionEl.textContent = "";
+    feedbackRegionEl.className = "feedback-region";
+  } else {
+    answerInputEl.focus();
+  }
+}
+
+function updateVoiceWaveform(level) {
+  if (!voiceBarsEl) return;
+  const bars = voiceBarsEl.children;
+  const count = bars.length;
+  const nowSec = performance.now() / 110;
+  for (let i = 0; i < count; i++) {
+    const distFromCenter = Math.abs(i - (count - 1) / 2) / (count / 2);
+    const wave = 0.55 + 0.45 * Math.sin(nowSec + i * 0.7);
+    const heightPx = Math.max(4, Math.round(4 + level * 18 * (1 - distFromCenter * 0.45) * wave));
+    bars[i].style.height = `${heightPx}px`;
+  }
+}
+
+function resetVoiceVisualizer() {
+  barbaadiFillEl.style.width = "0%";
+  posterFrameEl?.classList.remove("is-filmy-surge");
+  if (barbaadiMeterWrapEl) {
+    delete barbaadiMeterWrapEl.dataset.activeZone;
+  }
+  filmyTierLegendEl.textContent = "quiet 1m · normal 10m · loud 20m";
+  filmyTierLegendEl.className = "filmy-legend";
+  if (voiceBarsEl) {
+    voiceBarsEl.classList.remove("is-live");
+    for (const bar of voiceBarsEl.children) {
+      bar.style.height = "5px";
+    }
+  }
+}
+
+function renderFaceOverlay(card) {
+  if (!faceIconStackEl) return;
+  if (!card?.faceOverlay) {
+    faceIconStackEl.hidden = true;
+    faceIconStackEl.innerHTML = "";
+    return;
+  }
+
+  const ordered = orderOverlayDomains(activeBlockedDomains, targetDomain);
+  if (ordered.length === 0) {
+    faceIconStackEl.hidden = true;
+    faceIconStackEl.innerHTML = "";
+    return;
+  }
+
+  faceIconStackEl.innerHTML = "";
+  const visible = ordered.slice(0, 5);
+
+  // Render deepest layers first so depth 0 (current site) sits cleanly on top
+  for (let depth = visible.length - 1; depth >= 0; depth--) {
+    const domain = visible[depth];
+    const iconInfo = getSiteIconSources(domain);
+
+    const tile = document.createElement("div");
+    tile.className = `stack-icon-tile${iconInfo.isBrandTile ? " is-brand-tile" : ""}`;
+    tile.dataset.depth = String(depth);
+    tile.title = depth === 0 ? `${domain} (currently blocked)` : domain;
+
+    const monogram = document.createElement("span");
+    monogram.className = "stack-monogram";
+    monogram.textContent = iconInfo.monogram;
+
+    if (iconInfo.primary) {
+      const img = document.createElement("img");
+      img.alt = "";
+      img.src = iconInfo.primary;
+      monogram.hidden = true;
+      img.onerror = () => {
+        img.remove();
+        tile.classList.remove("is-brand-tile");
+        monogram.hidden = false;
+      };
+      tile.append(img, monogram);
+    } else {
+      tile.append(monogram);
+    }
+
+    faceIconStackEl.append(tile);
+  }
+
+  if (ordered.length > 1) {
+    const badge = document.createElement("span");
+    badge.className = "stack-count-badge";
+    badge.textContent = String(ordered.length);
+    badge.title = ordered.join(", ");
+    faceIconStackEl.append(badge);
+  }
+
+  faceIconStackEl.hidden = false;
+}
+
+function renderCard(card) {
+  currentCard = card;
+  wrongAttempts = 0;
+
+  const fallbackImg = card.fallbackImage || "assets/cards/main-barbaad.svg";
+  cardImageEl.onerror = () => {
+    cardImageEl.onerror = null;
+    cardImageEl.src = fallbackImg;
+  };
+  cardImageEl.src = card.image || fallbackImg;
+  cardImageEl.alt = card.imageAlt || card.title || "Meme dialogue clue";
+
+  renderFaceOverlay(card);
+  cardCategoryEl.textContent = card.category || "meme";
+  cardSetupEl.textContent = card.setup || "";
+  cardBlanksEl.textContent = card.blankDisplay || "";
+  cardClueEl.textContent = card.clue || "";
+
+  feedbackRegionEl.textContent = "";
+  feedbackRegionEl.className = "feedback-region";
+  filmyFeedbackEl.textContent = "";
+  filmyFeedbackEl.className = "feedback-region";
+  filmyTranscriptPreviewEl.textContent = "";
+  answerInputEl.value = "";
+  resetVoiceVisualizer();
+
+  refreshFilmyPanel();
+}
+
+async function refreshFilmyPanel() {
+  if (!filmyConfig?.enabled || !currentCard) {
+    modeSwitcherEl.hidden = true;
+    filmyPanelEl.hidden = true;
+    answerFormEl.hidden = false;
+    answerInputEl.focus();
+    return;
+  }
+
+  modeSwitcherEl.hidden = false;
+  filmyUnavailableBoxEl.hidden = true;
+  filmyReadyBoxEl.hidden = true;
+  filmyInstallPackBtnEl.hidden = true;
+  filmyUseBrowserVoiceBtnEl.hidden = true;
+  filmyBrowserVoiceNoteEl.hidden = true;
+  modeTabVoiceEl.classList.remove("is-ready", "needs-setup");
+
+  const support = await resolveBestLocalSpeechLang(getPreferredSpeechLangs(currentCard));
+  resolvedSpeechLang = support.lang;
+
+  let voiceReadyForUse = false;
+
+  if (support.status === "available") {
+    usingLocalSpeech = true;
+    filmyBadgeEl.textContent = `filmy mode · on-device ${support.lang}`;
+    filmyReadyBoxEl.hidden = false;
+    modeTabVoiceEl.classList.add("is-ready");
+    voiceReadyForUse = true;
+  } else {
+    const canUseStandard = supportsStandardSpeechApi();
+    if (filmyConfig.allowBrowserSpeech && canUseStandard) {
+      usingLocalSpeech = false;
+      resolvedSpeechLang = currentCard?.speechLang || "hi-IN";
+      filmyBadgeEl.textContent = `filmy mode · browser voice (${resolvedSpeechLang})`;
+      filmyReadyBoxEl.hidden = false;
+      modeTabVoiceEl.classList.add("is-ready");
+      voiceReadyForUse = true;
+    } else {
+      usingLocalSpeech = true;
+      modeTabVoiceEl.classList.add("needs-setup");
+      filmyBadgeEl.textContent =
+        support.status === "downloadable"
+          ? `filmy mode · ${support.lang} pack`
+          : "filmy mode · voice options";
+      filmyUnavailableBoxEl.hidden = false;
+      filmyUnavailableMsgEl.textContent = support.message;
+
+      if (support.status === "downloadable" && support.canInstall) {
+        filmyInstallPackBtnEl.hidden = false;
+      }
+      if (canUseStandard) {
+        filmyUseBrowserVoiceBtnEl.hidden = false;
+        filmyBrowserVoiceNoteEl.hidden = false;
+      }
+    }
+  }
+
+  let savedMode = null;
+  try {
+    savedMode = sessionStorage.getItem(MODE_PREF_KEY);
+  } catch {
+    savedMode = null;
+  }
+
+  const initialMode = savedMode || (voiceReadyForUse ? "voice" : "type");
+  setMode(initialMode, { persist: false });
+}
+
+async function loadNextCard(excludeCardId = null) {
+  const res = await chrome.runtime.sendMessage({
+    type: "PICK_NEXT_CARD",
+    excludeCardId
+  });
+  if (res?.ok && res.card) {
+    differentMemeBtn.hidden = (res.activeCardCount || 1) <= 1;
+    renderCard(res.card);
+  }
+}
+
+async function unlockWithPass(durationMinutes = undefined) {
+  if (!targetUrl || !targetDomain) {
+    return { ok: true, previewOnly: true };
+  }
+
+  unlockBtnEl.disabled = true;
+  const grantRes = await chrome.runtime.sendMessage({
+    type: "GRANT_PASS",
+    domain: targetDomain,
+    durationMinutes
+  });
+
+  if (grantRes?.ok) {
+    window.location.replace(targetUrl);
+    return grantRes;
+  }
+
+  unlockBtnEl.disabled = false;
+  return grantRes;
+}
+
+function bindHoldAction(buttonEl, { onStart, onStop }) {
+  let active = false;
+
+  async function begin(e) {
+    if (active) return;
+    active = true;
+    buttonEl.classList.add("is-recording");
+    if (e?.pointerId != null && buttonEl.setPointerCapture) {
+      try {
+        buttonEl.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore pointer capture issues
+      }
+    }
+    await onStart(() => active);
+  }
+
+  async function end() {
+    if (!active) return;
+    active = false;
+    buttonEl.classList.remove("is-recording");
+    await onStop();
+  }
+
+  buttonEl.addEventListener("pointerdown", begin);
+  buttonEl.addEventListener("pointerup", end);
+  buttonEl.addEventListener("pointercancel", end);
+  buttonEl.addEventListener("keydown", (e) => {
+    if ((e.code === "Space" || e.code === "Enter") && !e.repeat) {
+      e.preventDefault();
+      begin();
+    }
+  });
+  buttonEl.addEventListener("keyup", (e) => {
+    if (e.code === "Space" || e.code === "Enter") {
+      e.preventDefault();
+      end();
+    }
+  });
+  window.addEventListener("blur", end);
+  window.addEventListener("pagehide", end);
+}
+
+modeTabVoiceEl.addEventListener("click", () => setMode("voice"));
+modeTabTypeEl.addEventListener("click", () => setMode("type"));
+
+let activeMeter = null;
+let activeRec = null;
+let peakMeterPct = 0;
+
+bindHoldAction(filmyHoldBtnEl, {
+  async onStart(isStillHeld) {
+    peakMeterPct = 0;
+    barbaadiFillEl.style.width = "0%";
+    barbaadiPeakEl.style.left = "0%";
+    barbaadiPeakEl.classList.remove("is-visible");
+    filmyTranscriptPreviewEl.textContent = "";
+    feedbackRegionEl.textContent = "";
+    feedbackRegionEl.className = "feedback-region";
+    filmyFeedbackEl.className = "feedback-region";
+    filmyFeedbackEl.textContent = usingLocalSpeech
+      ? "listening locally on-device..."
+      : "listening with free browser voice...";
+    voiceBarsEl?.classList.add("is-live");
+
+    try {
+      const meter = await createAudioMeterSession({
+        onLevel: (rms) => {
+          const level = computeMeterLevel(rms, filmyConfig.baselineRms);
+          const pct = Math.round(level * 100);
+          if (pct > peakMeterPct) {
+            peakMeterPct = pct;
+            barbaadiPeakEl.style.left = `${Math.min(98, peakMeterPct)}%`;
+            barbaadiPeakEl.classList.add("is-visible");
+          }
+          barbaadiFillEl.style.width = `${pct}%`;
+          updateVoiceWaveform(level);
+
+          // Live tier readout matching +1.5 dB (47%) and +7.5 dB (84%) boundaries
+          if (pct >= 84) {
+            barbaadiMeterWrapEl.dataset.activeZone = "full-filmy";
+            filmyTierLegendEl.textContent = "loud · 20 min";
+            filmyTierLegendEl.className = "filmy-legend is-full-filmy";
+            posterFrameEl?.classList.add("is-filmy-surge");
+          } else if (pct >= 47) {
+            barbaadiMeterWrapEl.dataset.activeZone = "normal";
+            filmyTierLegendEl.textContent = "normal · 10 min";
+            filmyTierLegendEl.className = "filmy-legend is-normal";
+            posterFrameEl?.classList.remove("is-filmy-surge");
+          } else if (pct > 5) {
+            barbaadiMeterWrapEl.dataset.activeZone = "quiet";
+            filmyTierLegendEl.textContent = "quiet · 1 min";
+            filmyTierLegendEl.className = "filmy-legend is-quiet";
+            posterFrameEl?.classList.remove("is-filmy-surge");
+          }
+        }
+      });
+
+      if (!isStillHeld()) {
+        await meter.stop();
+        resetVoiceVisualizer();
+        return;
+      }
+
+      activeMeter = meter;
+      activeRec = startSpeechRecognition({
+        lang: resolvedSpeechLang,
+        requireLocal: usingLocalSpeech,
+        onInterim: (text) => {
+          filmyTranscriptPreviewEl.textContent = `heard: "${text}"`;
+        }
+      });
+    } catch (err) {
+      resetVoiceVisualizer();
+      if (activeMeter) {
+        await activeMeter.stop();
+        activeMeter = null;
+      }
+      activeRec = null;
+      filmyFeedbackEl.className = "feedback-region is-error";
+      filmyFeedbackEl.textContent =
+        err?.message || "couldn't start mic — switch to type dialogue.";
+    }
+  },
+  async onStop() {
+    resetVoiceVisualizer();
+    if (!activeMeter || !activeRec) return;
+    const meter = activeMeter;
+    const rec = activeRec;
+    activeMeter = null;
+    activeRec = null;
+
+    const [samples, speech] = await Promise.all([meter.stop(), rec.stopAndCollect()]);
+    const verdict = evaluateFilmyAttempt({
+      transcripts: speech.transcripts,
+      card: currentCard,
+      rmsSamples: samples,
+      baselineRms: filmyConfig.baselineRms
+    });
+
+    if (verdict.tier === "rejected") {
+      wrongAttempts += 1;
+      filmyFeedbackEl.className = "feedback-region is-error";
+      if (speech.error && !speech.bestTranscript) {
+        filmyFeedbackEl.textContent =
+          speech.errorMessage || "speech recognition error — try typing the dialogue.";
+      } else if (verdict.reason === "clap-or-too-short") {
+        filmyFeedbackEl.textContent =
+          "loud clap or too quick — hold and speak the dialogue (0 min).";
+      } else {
+        const heard = speech.bestTranscript ? `heard "${speech.bestTranscript}" — ` : "";
+        const hintText = getProgressiveHint(currentCard, wrongAttempts);
+        filmyFeedbackEl.textContent = `${heard}not quite (0 min). hint: ${hintText}`;
+      }
+      return;
+    }
+
+    filmyFeedbackEl.className = "feedback-region is-success";
+    filmyFeedbackEl.textContent = `${verdict.label}! unlocking for ${verdict.minutes} min...`;
+
+    const res = await unlockWithPass(verdict.minutes);
+    if (res?.previewOnly) {
+      filmyFeedbackEl.textContent = `${verdict.label} (${verdict.minutes} min)! open a blocked site to start a real pass.`;
+    } else if (!res?.ok) {
+      filmyFeedbackEl.className = "feedback-region is-error";
+      filmyFeedbackEl.textContent = res?.error || "could not start pass. try again.";
+    }
+  }
+});
+
+filmyInstallPackBtnEl.addEventListener("click", async () => {
+  if (!currentCard) return;
+  const lang = resolvedSpeechLang;
+  filmyInstallPackBtnEl.disabled = true;
+  filmyInstallPackBtnEl.textContent = `downloading free ${lang} on-device pack...`;
+  const ok = await installLocalSpeechPack(lang);
+  filmyInstallPackBtnEl.disabled = false;
+  filmyInstallPackBtnEl.textContent = "download free on-device voice pack";
+  if (!ok) {
+    filmyFeedbackEl.className = "feedback-region is-error";
+    filmyFeedbackEl.textContent =
+      "offline pack download unavailable here — click 'use free browser voice instead' or switch to type dialogue.";
+  }
+  await refreshFilmyPanel();
+});
+
+filmyUseBrowserVoiceBtnEl.addEventListener("click", async () => {
+  const currentSettings = await getSettings();
+  const updated = await saveSettings({
+    filmyMode: {
+      ...currentSettings.filmyMode,
+      allowBrowserSpeech: true
+    }
+  });
+  filmyConfig = updated.filmyMode;
+  try {
+    sessionStorage.setItem(MODE_PREF_KEY, "voice");
+  } catch {
+    // ignore
+  }
+  filmyFeedbackEl.className = "feedback-region is-success";
+  filmyFeedbackEl.textContent = "free browser voice enabled!";
+  await refreshFilmyPanel();
+});
+
+async function init() {
+  openSettingsBtn.addEventListener("click", () => {
+    chrome.runtime.openOptionsPage();
+  });
+
+  differentMemeBtn.addEventListener("click", () => {
+    loadNextCard(currentCard?.id || null);
+  });
+
+  targetUrl = extractTargetUrl(window.location.href);
+  targetDomain = extractDomainFromUrl(targetUrl);
+
+  if (!targetUrl || !targetDomain) {
+    const localSettings = await getSettings();
+    activeBlockedDomains = (localSettings.blockedSites || [])
+      .filter((s) => s.enabled)
+      .map((s) => s.domain);
+    filmyConfig = localSettings.filmyMode || {
+      enabled: true,
+      allowBrowserSpeech: false,
+      baselineRms: null
+    };
+    sitePillEl.textContent = "social block · preview";
+    siteNameEl.textContent = "social media";
+    noTargetNoticeEl.hidden = false;
+    unlockBtnEl.textContent = "test guess";
+    await loadNextCard(null);
+    return;
+  }
+
+  sitePillEl.textContent = `${targetDomain} · blocked`;
+  siteNameEl.textContent = formatSitePromptName(targetDomain);
+
+  targetPreviewEl.hidden = false;
+  targetPreviewEl.textContent = targetUrl;
+
+  const gateState = await chrome.runtime.sendMessage({
+    type: "GET_GATE_STATE",
+    domain: targetDomain
+  });
+
+  if (gateState?.ok) {
+    if (!gateState.isBlocked || gateState.activePass) {
+      window.location.replace(targetUrl);
+      return;
+    }
+
+    if (Array.isArray(gateState.blockedDomains)) {
+      activeBlockedDomains = gateState.blockedDomains;
+    }
+    filmyConfig = gateState.settings?.filmyMode || {
+      enabled: true,
+      allowBrowserSpeech: false,
+      baselineRms: null
+    };
+    const mins = gateState.settings?.passDurationMinutes || 25;
+    unlockBtnEl.textContent = `unlock for ${mins} min`;
+
+    if (
+      gateState.settings?.neighborlyEnabled &&
+      isValidHttpUrl(gateState.settings?.neighborlyUrl) &&
+      gateState.settings.neighborlyUrl.startsWith("https://")
+    ) {
+      neighborlyLinkEl.href = gateState.settings.neighborlyUrl;
+      neighborlySectionEl.hidden = false;
+    } else {
+      neighborlySectionEl.hidden = true;
+    }
+  }
+
+  await loadNextCard(null);
+}
+
+if (chrome?.storage?.onChanged) {
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName !== "local") return;
+    const updated = changes?.socialBlockSettings?.newValue;
+    if (!updated) return;
+
+    if (Array.isArray(updated.blockedSites)) {
+      activeBlockedDomains = updated.blockedSites
+        .filter((s) => s.enabled)
+        .map((s) => s.domain);
+      if (currentCard) {
+        renderFaceOverlay(currentCard);
+      }
+    }
+
+    if (updated.filmyMode) {
+      filmyConfig = updated.filmyMode;
+      if (currentCard) {
+        refreshFilmyPanel();
+      }
+    }
+  });
+}
+
+answerFormEl.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!currentCard) return;
+
+  const guess = answerInputEl.value;
+  if (!guess.trim()) {
+    feedbackRegionEl.className = "feedback-region is-error";
+    feedbackRegionEl.textContent = "type the dialogue first — no rush.";
+    answerInputEl.focus();
+    return;
+  }
+
+  if (!isAnswerCorrect(guess, currentCard)) {
+    wrongAttempts += 1;
+    const hintText = getProgressiveHint(currentCard, wrongAttempts);
+    feedbackRegionEl.className = "feedback-region is-error";
+    feedbackRegionEl.textContent = `not quite — hint: ${hintText}`;
+
+    answerInputEl.classList.remove("shake");
+    void answerInputEl.offsetWidth;
+    answerInputEl.classList.add("shake");
+    answerInputEl.focus();
+    answerInputEl.select();
+    return;
+  }
+
+  if (!targetUrl || !targetDomain) {
+    feedbackRegionEl.className = "feedback-region is-success";
+    feedbackRegionEl.textContent = "nailed it! open any blocked site to use a timed pass.";
+    return;
+  }
+
+  feedbackRegionEl.className = "feedback-region is-success";
+  feedbackRegionEl.textContent = "unlocked! opening your page...";
+
+  const grantRes = await unlockWithPass(undefined);
+  if (!grantRes?.ok) {
+    feedbackRegionEl.className = "feedback-region is-error";
+    feedbackRegionEl.textContent = grantRes?.error || "could not start pass. try again.";
+  }
+});
+
+init();
