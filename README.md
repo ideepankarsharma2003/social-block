@@ -8,7 +8,9 @@ Social Block is an open-source extension for **Google Chrome** and **Microsoft E
 
 **[Download Social Block v1.8.1](https://github.com/ideepankarsharma2003/social-block/releases/download/v1.8.1/social-block-v1.8.1.zip)** · [Release notes](https://github.com/ideepankarsharma2003/social-block/releases/tag/v1.8.1) · [Privacy policy](PRIVACY.md) · [Report an issue](https://github.com/ideepankarsharma2003/social-block/issues)
 
-The Chrome Web Store and Microsoft Edge Add-ons submissions are in review. The GitHub download is available now.
+**[Install from the Chrome Web Store](https://chromewebstore.google.com/detail/social-block/pffkjfcpbhpmnagcbdjkehmfnkddjnjh)**
+
+The Microsoft Edge Add-ons listing is pending. Edge users can install from GitHub using the steps below.
 
 ## Install from GitHub
 
