@@ -8,13 +8,13 @@ Social Block is an open-source extension for **Google Chrome** and **Microsoft E
 
 **[Download Social Block v1.8.1](https://github.com/ideepankarsharma2003/social-block/releases/download/v1.8.1/social-block-v1.8.1.zip)** · [Release notes](https://github.com/ideepankarsharma2003/social-block/releases/tag/v1.8.1) · [Privacy policy](PRIVACY.md) · [Report an issue](https://github.com/ideepankarsharma2003/social-block/issues)
 
-**[Install from the Chrome Web Store](https://chromewebstore.google.com/detail/social-block/pffkjfcpbhpmnagcbdjkehmfnkddjnjh)**
+<p><img src="docs/images/chrome-logo.svg" width="22" height="22" alt=""> <strong><a href="https://chromewebstore.google.com/detail/social-block/pffkjfcpbhpmnagcbdjkehmfnkddjnjh">Install from the Chrome Web Store</a></strong></p>
 
-The Microsoft Edge Add-ons listing is pending. Edge users can install from GitHub using the steps below.
+<p><img src="docs/images/edge-logo.svg" width="22" height="22" alt=""> <strong>Microsoft Edge Add-ons</strong> · Listing pending. Install from GitHub below.</p>
 
 ## Install from GitHub
 
-1. Download and unzip [Social Block v1.8.1](https://github.com/ideepankarsharma2003/social-block/releases/download/v1.8.1/social-block-v1.8.1.zip).
+1. Download and unzip [Social Block v1.8.1](https://github.com/ideepankarsharma2003/social-block/releases/download/v1.8.1/social-block-v1.8.1.zip) or the [Raaz edition](https://github.com/ideepankarsharma2003/social-block/releases/download/v1.8.1-raaz/social-block-v1.8.1-raaz.zip), which opens with the original rain-scene meme as the default challenge.
 2. Open `chrome://extensions` in Chrome or `edge://extensions` in Edge.
 3. Enable **Developer mode**, then choose **Load unpacked**.
 4. Select the extracted folder containing `manifest.json`. If you cloned the repository, select its `extension/` folder.
