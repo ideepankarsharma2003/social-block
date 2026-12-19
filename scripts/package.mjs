@@ -12,7 +12,7 @@ execFileSync("npm", ["test"], { cwd: ROOT, stdio: "inherit" });
 execFileSync("npm", ["run", "check"], { cwd: ROOT, stdio: "inherit" });
 
 const manifest = JSON.parse(fs.readFileSync(path.join(EXT, "manifest.json"), "utf8"));
-const zipName = `social-block-v${manifest.version}.zip`;
+const zipName = `social-block-v${manifest.version}-raaz.zip`;
 const outPath = path.join(DIST, zipName);
 
 fs.mkdirSync(DIST, { recursive: true });
@@ -20,7 +20,7 @@ if (fs.existsSync(outPath)) {
   fs.unlinkSync(outPath);
 }
 
-execFileSync("zip", ["-r", outPath, ".", "-x", "*.DS_Store", "assets/cards/main-barbaad-raaz.jpg"], {
+execFileSync("zip", ["-r", outPath, ".", "-x", "*.DS_Store"], {
   cwd: EXT,
   stdio: "inherit"
 });

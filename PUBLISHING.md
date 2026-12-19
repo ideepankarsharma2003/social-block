@@ -6,7 +6,7 @@ Generate your store-ready `.zip` bundle anytime with:
 npm run package
 ```
 
-This runs the tests and static checks, then writes `dist/social-block-v<version>.zip` using the version in `extension/manifest.json`. Generate the listing images on macOS with `node scripts/generate-store-assets.mjs`. The output is in `dist/store-assets/`.
+This runs the tests and static checks, then writes `dist/social-block-v<version>-raaz.zip` using the version in `extension/manifest.json`. Generate the listing images on macOS with `node scripts/generate-store-assets.mjs`. The output is in `dist/store-assets/`.
 
 ---
 
@@ -57,4 +57,4 @@ If you want to distribute completely free with zero store gates:
 
 ## Release artwork
 
-The built-in `main-barbaad` card uses the original illustration at `extension/assets/cards/main-barbaad.svg`. The release ZIP excludes the legacy movie still.
+This alternate GitHub build bundles the Raaz rain-scene meme as the default challenge. The standard store build is packaged from the main branch.
