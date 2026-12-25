@@ -8,7 +8,7 @@ Social Block is a free, open-source extension for **Chrome and Microsoft Edge** 
 
 <p><img src="docs/images/chrome-logo.svg" width="22" height="22" alt=""> <strong><a href="https://chromewebstore.google.com/detail/social-block/pffkjfcpbhpmnagcbdjkehmfnkddjnjh">Install from the Chrome Web Store</a></strong></p>
 
-<p><img src="docs/images/edge-logo.svg" width="22" height="22" alt=""> <strong>Microsoft Edge Add-ons</strong> · Listing pending. Install from GitHub below.</p>
+<p><img src="docs/images/edge-logo.svg" width="22" height="22" alt=""> <strong><a href="https://microsoftedge.microsoft.com/addons/detail/social-block/efdcflfmdepcnoccjmkbffjiadflanlc">Install from Microsoft Edge Add-ons</a></strong></p>
 
 ![Jab We Met on the Social Block challenge screen, with a hint and a typed answer field](docs/images/rotating-scenes.png)
 
