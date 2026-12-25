@@ -185,7 +185,7 @@ export function computePassMinutesFromIntensity(
   return Math.round(lo + clamped * (hi - lo));
 }
 
-/** Map instantaneous RMS into a [0, 1] Barbaadi meter fill matching the pass curve 1-to-1. */
+/** Map instantaneous RMS into a [0, 1] voice meter fill matching the pass curve 1-to-1. */
 export function computeMeterLevel(currentRms, baselineRms) {
   return computeSoundIntensity(currentRms, baselineRms);
 }

@@ -8,51 +8,64 @@ import {
   normalizeAnswer
 } from "../extension/lib/matching.js";
 
-const firstCard = BUILTIN_CARDS[0];
+const uday = BUILTIN_CARDS.find((card) => card.id === "control-uday");
 
 test("normalizeAnswer ignores case, extra spaces, and punctuation", () => {
-  assert.equal(
-    normalizeAnswer("  Main   BARBAAD, hona chahta hoon!! "),
-    "main barbaad hona chahta hoon"
-  );
+  assert.equal(normalizeAnswer("  Control,  UDAY... Control!! "), "control uday control");
   assert.equal(normalizeAnswer("it's fine..."), "it s fine");
 });
 
-test("first card accepts canonical and explicitly listed Hinglish variants", () => {
-  assert.equal(firstCard.id, "main-barbaad");
-  assert.equal(isAnswerCorrect("main barbaad hona chahta hoon", firstCard), true);
-  assert.equal(isAnswerCorrect("MAIN   BARBAAD HONA CHAHTA HOON!!!", firstCard), true);
-  assert.equal(isAnswerCorrect("mai barbad hona chahta hu", firstCard), true);
-  assert.equal(isAnswerCorrect("Mai Barbad Hona Chahta Hu.", firstCard), true);
-  assert.equal(isAnswerCorrect("mein barbad hona chahta hu", firstCard), true);
+test("typed answers accept the full dialogue in either script", () => {
+  assert.equal(isAnswerCorrect("control uday control", uday), true);
+  assert.equal(isAnswerCorrect("CONTROL   Uday, CONTROL!!!", uday), true);
+  assert.equal(isAnswerCorrect("कंट्रोल उदय कंट्रोल।", uday), true);
+
+  for (const card of BUILTIN_CARDS) {
+    assert.match(card.answers[0], /[a-z]/i, card.id);
+    assert.ok(card.answers.some((answer) => /\p{Script=Devanagari}/u.test(answer)), card.id);
+    for (const answer of card.answers) {
+      assert.equal(isAnswerCorrect(answer, card), true, card.id);
+    }
+  }
 });
 
-test("wrong and empty guesses remain rejected", () => {
-  assert.equal(isAnswerCorrect("", firstCard), false);
-  assert.equal(isAnswerCorrect("   ", firstCard), false);
-  assert.equal(isAnswerCorrect("main ghar jaana chahta hoon", firstCard), false);
-  assert.equal(isAnswerCorrect("barbaad", firstCard), false);
+test("no other built-in dialogue or the retired Raaz line unlocks a scene", () => {
+  for (const card of BUILTIN_CARDS) {
+    for (const other of BUILTIN_CARDS) {
+      if (card.id === other.id) continue;
+      for (const answer of other.answers) {
+        assert.equal(isAnswerCorrect(answer, card), false, `${other.id} unlocked ${card.id}`);
+      }
+    }
+    assert.equal(isAnswerCorrect("main barbaad hona chahta hoon", card), false, card.id);
+    assert.equal(isAnswerCorrect("मैं बर्बाद होना चाहता हूँ", card), false, card.id);
+  }
+});
+
+test("wrong, incomplete and empty guesses remain rejected", () => {
+  assert.equal(isAnswerCorrect("", uday), false);
+  assert.equal(isAnswerCorrect("   ", uday), false);
+  assert.equal(isAnswerCorrect("main ghar jaana chahta hoon", uday), false);
+  assert.equal(isAnswerCorrect("uday", uday), false);
 });
 
 test("progressive hints escalate across attempts without lockout", () => {
-  const h1 = getProgressiveHint(firstCard, 1);
-  const h2 = getProgressiveHint(firstCard, 2);
-  const h3 = getProgressiveHint(firstCard, 3);
+  const h1 = getProgressiveHint(uday, 1);
+  const h2 = getProgressiveHint(uday, 2);
+  const h3 = getProgressiveHint(uday, 3);
 
-  assert.equal(h1, firstCard.hint);
-  assert.ok(h2.includes("5 words"));
-  assert.ok(h2.includes("m___"));
-  assert.ok(h3.includes("ma__"));
+  assert.equal(h1, uday.hint);
+  assert.ok(getProgressiveHint(uday, 4).includes(uday.answers[0]));
+  assert.ok(h2.includes("3 words"));
+  assert.ok(h2.includes("c______ u___ c______"));
+  assert.ok(h3.includes("co_____ ud__ co_____"));
 });
 
-test("Devanagari Hindi transcripts and chandrabindu/anusvara variants match accurately", () => {
-  assert.equal(isAnswerCorrect("मैं बर्बाद होना चाहता हूँ", firstCard), true);
-  assert.equal(isAnswerCorrect("मैं बर्बाद होना चाहता हूं।", firstCard), true);
-  assert.equal(isAnswerCorrect("मैं बरबाद होना चाहता हूं", firstCard), true);
-
-  assert.equal(
-    isAnyTranscriptCorrect(["कुछ और", "मैं बर्बाद होना चाहता हूं"], firstCard),
-    true
-  );
-  assert.equal(isAnyTranscriptCorrect(["गलत लाइन", "कुछ भी"], firstCard), false);
+test("Hindi transcripts accept chandrabindu, anusvara and nukta variants", () => {
+  const card = { answers: ["मैं तैयार हूँ", "मज़ा आया"] };
+  assert.equal(isAnswerCorrect("मैं तैयार हूँ", card), true);
+  assert.equal(isAnswerCorrect("मैं तैयार हूं।", card), true);
+  assert.equal(isAnswerCorrect("मजा आया", card), true);
+  assert.equal(isAnyTranscriptCorrect(["कुछ और", "मैं तैयार हूं"], card), true);
+  assert.equal(isAnyTranscriptCorrect(["गलत लाइन", "कुछ भी"], card), false);
 });

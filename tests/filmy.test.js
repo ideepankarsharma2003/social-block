@@ -25,7 +25,7 @@ import {
   supportsStandardSpeechApi
 } from "../extension/lib/speech.js";
 
-const firstCard = BUILTIN_CARDS[0];
+const uday = BUILTIN_CARDS.find((card) => card.id === "control-uday");
 
 test("computeFrameRms computes exact RMS on silent, constant, and sine frames", () => {
   assert.equal(computeFrameRms([]), 0);
@@ -152,6 +152,27 @@ test("continuous sound intensity maps smoothly from lower limit to upper limit w
   assert.equal(clap.minutes, 0);
 });
 
+test("Filmy Mode accepts each scene in either script and rejects stale lines even at full volume", () => {
+  const rmsSamples = Array(20).fill(0.08);
+  for (const [index, card] of BUILTIN_CARDS.entries()) {
+    const previous = BUILTIN_CARDS.at(index - 1);
+    const hindi = card.answers.find((answer) => /\p{Script=Devanagari}/u.test(answer));
+    for (const transcript of [card.answers[0], hindi]) {
+      const result = evaluateFilmyAttempt({ card, transcripts: ["कुछ और", transcript], rmsSamples });
+      assert.equal(result.unlocked, true, card.id);
+      assert.equal(result.minutes, DEFAULT_FILMY_MAX_MINUTES, card.id);
+    }
+    const rejected = evaluateFilmyAttempt({
+      card,
+      transcripts: [previous.answers[0], "main barbaad hona chahta hoon", "मैं बर्बाद होना चाहता हूँ"],
+      rmsSamples
+    });
+    assert.equal(rejected.reason, "wrong-dialogue", card.id);
+    assert.equal(rejected.unlocked, false, card.id);
+    assert.equal(rejected.minutes, 0, card.id);
+  }
+});
+
 test("user-configurable lower and upper minute limits bound the intensity curve cleanly", () => {
   assert.deepEqual(normalizeFilmyMinuteBounds(undefined, undefined), {
     minMinutes: DEFAULT_FILMY_MIN_MINUTES,
@@ -167,8 +188,8 @@ test("user-configurable lower and upper minute limits bound the intensity curve 
 
   // Normal talking (0 dB) with custom bounds 2..30 scales proportionately (~8 min)
   const customNormal = evaluateFilmyAttempt({
-    transcripts: ["main barbaad hona chahta hoon"],
-    card: firstCard,
+    transcripts: ["control uday control"],
+    card: uday,
     rmsSamples: Array(20).fill(DEFAULT_BASELINE_RMS),
     baselineRms: null,
     minMinutes: 2,
@@ -187,14 +208,14 @@ test("personal baseline scales intensity across laptop and headset mics", () => 
 
   // +10.2 dB scream on both mics -> both hit upper limit (20 min)
   const laptopRes = evaluateFilmyAttempt({
-    transcripts: ["main barbaad hona chahta hoon"],
-    card: firstCard,
+    transcripts: ["control uday control"],
+    card: uday,
     rmsSamples: Array(20).fill(laptopMicBaseline.baselineRms * 3.25),
     baselineRms: laptopMicBaseline.baselineRms
   });
   const headsetRes = evaluateFilmyAttempt({
-    transcripts: ["मैं बर्बाद होना चाहता हूँ"],
-    card: firstCard,
+    transcripts: ["कंट्रोल उदय कंट्रोल"],
+    card: uday,
     rmsSamples: Array(20).fill(headsetMicBaseline.baselineRms * 3.25),
     baselineRms: headsetMicBaseline.baselineRms
   });
@@ -214,8 +235,8 @@ test("static built-in thresholds work out of the box when baselineRms is null or
   assert.equal(getEffectiveBaseline(0.08), 0.08);
 
   const quietRes = evaluateFilmyAttempt({
-    transcripts: ["main barbaad hona chahta hoon"],
-    card: firstCard,
+    transcripts: ["control uday control"],
+    card: uday,
     rmsSamples: Array(20).fill(0.015),
     baselineRms: null
   });
@@ -223,8 +244,8 @@ test("static built-in thresholds work out of the box when baselineRms is null or
   assert.ok(quietRes.minutes >= 1 && quietRes.minutes <= 3);
 
   const midRes = evaluateFilmyAttempt({
-    transcripts: ["main barbaad hona chahta hoon"],
-    card: firstCard,
+    transcripts: ["control uday control"],
+    card: uday,
     rmsSamples: Array(20).fill(0.04),
     baselineRms: null
   });
@@ -232,8 +253,8 @@ test("static built-in thresholds work out of the box when baselineRms is null or
   assert.ok(midRes.minutes > quietRes.minutes && midRes.minutes < 20);
 
   const screamRes = evaluateFilmyAttempt({
-    transcripts: ["मैं बर्बाद होना चाहता हूँ"],
-    card: firstCard,
+    transcripts: ["कंट्रोल उदय कंट्रोल"],
+    card: uday,
     rmsSamples: Array(20).fill(0.08),
     baselineRms: null
   });
@@ -251,7 +272,7 @@ test("static built-in thresholds work out of the box when baselineRms is null or
 
   const wrongRes = evaluateFilmyAttempt({
     transcripts: ["hello world"],
-    card: firstCard,
+    card: uday,
     rmsSamples: Array(20).fill(0.08),
     baselineRms: null
   });
@@ -333,7 +354,7 @@ test("startSpeechRecognition supports opt-in free browser voice while keeping re
     stop() {
       this.onresult?.({
         resultIndex: 0,
-        results: [[{ transcript: "main barbaad hona chahta hoon" }]]
+        results: [[{ transcript: "control uday control" }]]
       });
       this.onend?.();
     }
@@ -356,12 +377,12 @@ test("startSpeechRecognition supports opt-in free browser voice while keeping re
   const localSession = startSpeechRecognition({ lang: "hi-IN", requireLocal: true, win: fakeWin });
   assert.equal(created[0].processLocally, true);
   const localRes = await localSession.stopAndCollect(200);
-  assert.deepEqual(localRes.transcripts, ["main barbaad hona chahta hoon"]);
+  assert.deepEqual(localRes.transcripts, ["control uday control"]);
 
   const stdSession = startSpeechRecognition({ lang: "hi-IN", requireLocal: false, win: fakeWin });
   assert.equal(created[1].processLocally, false);
   const stdRes = await stdSession.stopAndCollect(200);
-  assert.equal(stdRes.bestTranscript, "main barbaad hona chahta hoon");
+  assert.equal(stdRes.bestTranscript, "control uday control");
 
   assert.ok(formatSpeechError("network").includes("type the dialogue below"));
   assert.ok(formatSpeechError("not-allowed").includes("microphone permission"));

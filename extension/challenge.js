@@ -1,3 +1,4 @@
+import { DEFAULT_CARD_IMAGE } from "./lib/deck.js";
 import {
   extractDomainFromUrl,
   extractTargetUrl,
@@ -38,6 +39,7 @@ const cardImageEl = document.getElementById("card-image");
 const posterFrameEl = document.getElementById("poster-frame");
 const faceIconStackEl = document.getElementById("face-icon-stack");
 const cardCategoryEl = document.getElementById("card-category");
+const cardPositionEl = document.getElementById("card-position");
 const cardSetupEl = document.getElementById("card-setup");
 const cardBlanksEl = document.getElementById("card-blanks");
 const cardClueEl = document.getElementById("card-clue");
@@ -65,9 +67,9 @@ const filmyUseBrowserVoiceBtnEl = document.getElementById("filmy-use-browser-voi
 const filmyBrowserVoiceNoteEl = document.getElementById("filmy-browser-voice-note");
 const filmyReadyBoxEl = document.getElementById("filmy-ready-box");
 const voiceBarsEl = document.getElementById("voice-bars");
-const barbaadiMeterWrapEl = document.getElementById("barbaadi-meter-wrap");
-const barbaadiFillEl = document.getElementById("barbaadi-fill");
-const barbaadiPeakEl = document.getElementById("barbaadi-peak");
+const voiceMeterWrapEl = document.getElementById("voice-meter-wrap");
+const voiceFillEl = document.getElementById("voice-fill");
+const voicePeakEl = document.getElementById("voice-peak");
 const meterMinLabelEl = document.getElementById("meter-min-label");
 const meterMidLabelEl = document.getElementById("meter-mid-label");
 const meterMaxLabelEl = document.getElementById("meter-max-label");
@@ -179,10 +181,10 @@ function updateVoiceWaveform(level) {
 }
 
 function resetVoiceVisualizer() {
-  barbaadiFillEl.style.width = "0%";
+  voiceFillEl.style.width = "0%";
   posterFrameEl?.classList.remove("is-filmy-surge");
-  if (barbaadiMeterWrapEl) {
-    delete barbaadiMeterWrapEl.dataset.activeZone;
+  if (voiceMeterWrapEl) {
+    delete voiceMeterWrapEl.dataset.activeZone;
   }
   renderFilmyControls(false);
   if (voiceBarsEl) {
@@ -195,7 +197,7 @@ function resetVoiceVisualizer() {
 
 function renderFaceOverlay(card) {
   if (!faceIconStackEl) return;
-  if (!card?.faceOverlay) {
+  if (card.isCustom) {
     faceIconStackEl.hidden = true;
     faceIconStackEl.innerHTML = "";
     return;
@@ -254,11 +256,12 @@ function renderFaceOverlay(card) {
   faceIconStackEl.hidden = false;
 }
 
-function renderCard(card) {
+function renderCard({ card, position, activeCardCount }) {
   currentCard = card;
   wrongAttempts = 0;
 
-  const fallbackImg = card.fallbackImage || "assets/cards/main-barbaad.svg";
+  const fallbackImg = card.fallbackImage || DEFAULT_CARD_IMAGE;
+  posterFrameEl.classList.toggle("is-square", Boolean(card.square || card.isCustom));
   cardImageEl.onerror = () => {
     cardImageEl.onerror = null;
     cardImageEl.src = fallbackImg;
@@ -267,7 +270,10 @@ function renderCard(card) {
   cardImageEl.alt = card.imageAlt || card.title || "Meme dialogue clue";
 
   renderFaceOverlay(card);
-  cardCategoryEl.textContent = card.category || "meme";
+  cardCategoryEl.textContent = card.title || "custom scene";
+  cardPositionEl.textContent = activeCardCount > 1 ? `${position} / ${activeCardCount}` : "";
+  differentMemeBtn.hidden = activeCardCount <= 1;
+  voicePeakEl.classList.remove("is-visible");
   cardSetupEl.textContent = card.setup || "";
   cardBlanksEl.textContent = card.blankDisplay || "";
   cardClueEl.textContent = card.clue || "";
@@ -286,6 +292,7 @@ function renderCard(card) {
 async function refreshFilmyPanel() {
   if (!filmyConfig?.enabled || !currentCard) {
     isVoiceReadyForHold = false;
+    activeMode = "type";
     modeSwitcherEl.hidden = true;
     filmyPanelEl.hidden = true;
     answerFormEl.hidden = false;
@@ -301,7 +308,9 @@ async function refreshFilmyPanel() {
   filmyBrowserVoiceNoteEl.hidden = true;
   modeTabVoiceEl.classList.remove("is-ready", "needs-setup");
 
-  const support = await resolveBestLocalSpeechLang(getPreferredSpeechLangs(currentCard));
+  const scene = currentCard;
+  const support = await resolveBestLocalSpeechLang(getPreferredSpeechLangs(scene));
+  if (currentCard !== scene || !filmyConfig?.enabled) return;
   resolvedSpeechLang = support.lang;
 
   let voiceReadyForUse = false;
@@ -355,14 +364,22 @@ async function refreshFilmyPanel() {
   setMode(initialMode, { persist: false });
 }
 
-async function loadNextCard(excludeCardId = null) {
-  const res = await chrome.runtime.sendMessage({
-    type: "PICK_NEXT_CARD",
-    excludeCardId
-  });
-  if (res?.ok && res.card) {
-    differentMemeBtn.hidden = (res.activeCardCount || 1) <= 1;
-    renderCard(res.card);
+async function loadNextCard() {
+  if (differentMemeBtn.disabled) return;
+  differentMemeBtn.disabled = true;
+  try {
+    // Another tab may have advanced the shared rotation since this tab loaded.
+    const excludeCardId = currentCard?.id || history.state?.sceneId;
+    const res = await chrome.runtime.sendMessage({ type: "PICK_NEXT_CARD", excludeCardId });
+    if (!res?.ok || !res.card) throw new Error("No scene available");
+    renderCard(res);
+    history.replaceState({ ...history.state, sceneId: res.card.id }, "");
+  } catch {
+    const feedback = activeMode === "voice" ? filmyFeedbackEl : feedbackRegionEl;
+    feedback.className = "feedback-region is-error";
+    feedback.textContent = "couldn’t load a scene. refresh this tab to try again.";
+  } finally {
+    differentMemeBtn.disabled = false;
   }
 }
 
@@ -472,10 +489,11 @@ let peakMeterPct = 0;
 
 bindHoldAction(filmyHoldBtnEl, {
   async onStart(isStillHeld) {
+    const scene = currentCard;
     peakMeterPct = 0;
-    barbaadiFillEl.style.width = "0%";
-    barbaadiPeakEl.style.left = "0%";
-    barbaadiPeakEl.classList.remove("is-visible");
+    voiceFillEl.style.width = "0%";
+    voicePeakEl.style.left = "0%";
+    voicePeakEl.classList.remove("is-visible");
     filmyTranscriptPreviewEl.textContent = "";
     feedbackRegionEl.textContent = "";
     feedbackRegionEl.className = "feedback-region";
@@ -494,10 +512,10 @@ bindHoldAction(filmyHoldBtnEl, {
 
           if (pct > peakMeterPct) {
             peakMeterPct = pct;
-            barbaadiPeakEl.style.left = `${Math.min(98, peakMeterPct)}%`;
-            barbaadiPeakEl.classList.add("is-visible");
+            voicePeakEl.style.left = `${Math.min(98, peakMeterPct)}%`;
+            voicePeakEl.classList.add("is-visible");
           }
-          barbaadiFillEl.style.width = `${pct}%`;
+          voiceFillEl.style.width = `${pct}%`;
           updateVoiceWaveform(intensity);
 
           if (meterMidLabelEl) {
@@ -506,19 +524,19 @@ bindHoldAction(filmyHoldBtnEl, {
           filmyTierLegendEl.textContent = `${liveMins} min · ${pct}%`;
 
           if (pct >= 75) {
-            barbaadiMeterWrapEl.dataset.activeZone = "full-filmy";
+            voiceMeterWrapEl.dataset.activeZone = "full-filmy";
             filmyTierLegendEl.className = "filmy-legend is-full-filmy";
             posterFrameEl?.classList.add("is-filmy-surge");
           } else if (pct >= 35) {
-            barbaadiMeterWrapEl.dataset.activeZone = "normal";
+            voiceMeterWrapEl.dataset.activeZone = "normal";
             filmyTierLegendEl.className = "filmy-legend is-normal";
             posterFrameEl?.classList.remove("is-filmy-surge");
           } else {
             if (pct > 5) {
-              barbaadiMeterWrapEl.dataset.activeZone = "quiet";
+              voiceMeterWrapEl.dataset.activeZone = "quiet";
               filmyTierLegendEl.className = "filmy-legend is-quiet";
             } else {
-              delete barbaadiMeterWrapEl.dataset.activeZone;
+              delete voiceMeterWrapEl.dataset.activeZone;
               filmyTierLegendEl.className = "filmy-legend";
             }
             posterFrameEl?.classList.remove("is-filmy-surge");
@@ -526,17 +544,19 @@ bindHoldAction(filmyHoldBtnEl, {
         }
       });
 
-      if (!isStillHeld()) {
+      if (!isStillHeld() || currentCard !== scene) {
         await meter.stop();
         resetVoiceVisualizer();
         return;
       }
 
       activeMeter = meter;
+      differentMemeBtn.disabled = true;
       activeRec = startSpeechRecognition({
         lang: resolvedSpeechLang,
         requireLocal: usingLocalSpeech,
         onInterim: (text) => {
+          if (currentCard !== scene) return;
           filmyTranscriptPreviewEl.textContent = `heard: "${text}"`;
         }
       });
@@ -547,6 +567,7 @@ bindHoldAction(filmyHoldBtnEl, {
         activeMeter = null;
       }
       activeRec = null;
+      differentMemeBtn.disabled = false;
       filmyFeedbackEl.className = "feedback-region is-error";
       filmyFeedbackEl.textContent =
         err?.message || "couldn't start mic — switch to type dialogue.";
@@ -559,12 +580,15 @@ bindHoldAction(filmyHoldBtnEl, {
     const rec = activeRec;
     activeMeter = null;
     activeRec = null;
+    differentMemeBtn.disabled = false;
 
     const { minMinutes, maxMinutes } = getFilmyBounds();
+    const scene = currentCard;
     const [samples, speech] = await Promise.all([meter.stop(), rec.stopAndCollect()]);
+    if (scene !== currentCard) return;
     const verdict = evaluateFilmyAttempt({
       transcripts: speech.transcripts,
-      card: currentCard,
+      card: scene,
       rmsSamples: samples,
       baselineRms: filmyConfig.baselineRms,
       minMinutes,
@@ -644,7 +668,7 @@ async function init() {
 
   differentMemeBtn.addEventListener("click", () => {
     differentMemeBtn.blur();
-    loadNextCard(currentCard?.id || null);
+    loadNextCard();
   });
 
   targetUrl = extractTargetUrl(window.location.href);
@@ -668,7 +692,7 @@ async function init() {
     siteNameEl.textContent = "social media";
     noTargetNoticeEl.hidden = false;
     unlockBtnEl.textContent = "test guess";
-    await loadNextCard(null);
+    await loadNextCard();
     return;
   }
 
@@ -716,7 +740,7 @@ async function init() {
     }
   }
 
-  await loadNextCard(null);
+  await loadNextCard();
 }
 
 if (chrome?.storage?.onChanged) {

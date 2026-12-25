@@ -45,7 +45,8 @@ export function isAnyTranscriptCorrect(transcripts, card) {
  * Build a progressive hint without ever punishing or locking out the user.
  * - Attempt 1: gentle contextual clue from the card
  * - Attempt 2: first-letter + underscore word mask + word count
- * - Attempt 3+: stronger reveal (first two letters per long word) + hint
+ * - Attempt 3: stronger reveal (first two letters per long word) + hint
+ * - Attempt 4+: teach an unfamiliar movie line, still requiring a correct response
  */
 export function getProgressiveHint(card, wrongAttempts) {
   const canonical = normalizeAnswer(card?.answers?.[0] || "");
@@ -61,6 +62,10 @@ export function getProgressiveHint(card, wrongAttempts) {
       .map((w) => (w.length <= 1 ? w : `${w[0]}${"_".repeat(w.length - 1)}`))
       .join(" ");
     return `${mask} (${words.length} ${words.length === 1 ? "word" : "words"})`;
+  }
+
+  if (wrongAttempts >= 4 && card.category === "bollywood") {
+    return `the line is “${card.answers[0]}”`;
   }
 
   const strongerMask = words

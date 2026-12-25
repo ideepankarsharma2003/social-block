@@ -187,13 +187,13 @@ test("full lifecycle: direct Reel -> wrong guess -> pass -> shared clock -> expi
   assert.equal(extractTargetUrl(mockChrome._state.tabs[1].url), feedUrl);
 
   // 2. Wrong guess keeps feed blocked (no session allow rule)
-  const firstCard = BUILTIN_CARDS[0];
+  const { card: firstCard } = await controller.pickCardForGate();
   assert.equal(isAnswerCorrect("wrong line", firstCard), false);
   assert.equal(mockChrome._state.sessionRules.length, 0);
 
   // 3. Configure 1-minute pass for test & verify correct guess unlocks exact Reel
   await saveSettings({ passDurationMinutes: 1 }, mockChrome);
-  assert.equal(isAnswerCorrect("mai barbad hona chahta hu", firstCard), true);
+  assert.equal(isAnswerCorrect(firstCard.answers[0], firstCard), true);
 
   const grant1 = await controller.grantPass("instagram.com");
   assert.equal(grant1.alreadyActive, false);
@@ -250,6 +250,43 @@ test("full lifecycle: direct Reel -> wrong guess -> pass -> shared clock -> expi
   assert.equal(mockChrome._state.dynamicRules.length, 1);
   assert.equal(extractTargetUrl(mockChrome._state.tabs[0].url), reelUrl);
   assert.equal(evaluateNavigation(mockChrome, reelUrl).action, "redirect");
+});
+
+test("concurrent gate requests share one rotation across a browser restart", async () => {
+  const mockChrome = createMockChrome();
+  // A previous installation may still have a retired card queued.
+  await mockChrome.storage.local.set({
+    socialBlockSettings: {
+      settingsVersion: 4,
+      deckState: { queue: ["main-barbaad"], lastCardId: "main-barbaad", hasSeenFirstCard: true }
+    }
+  });
+
+  async function drawInParallel(controller, count) {
+    const draws = await Promise.all(
+      Array.from({ length: count }, () => controller.handleMessage({ type: "PICK_NEXT_CARD" }))
+    );
+    for (const draw of draws) {
+      assert.equal(draw.ok, true);
+      assert.equal(draw.activeCardCount, BUILTIN_CARDS.length);
+    }
+    return draws.map((draw) => draw.card.id);
+  }
+
+  const original = createController(mockChrome);
+  await original.handleInstalled();
+  const before = await drawInParallel(original, Math.floor(BUILTIN_CARDS.length / 2));
+
+  mockChrome._state.simulateBrowserRestart();
+  const restarted = createController(mockChrome);
+  await restarted.handleStartup();
+  const after = await drawInParallel(restarted, BUILTIN_CARDS.length - before.length);
+  const cycle = [...before, ...after];
+  assert.deepEqual(cycle.slice().sort(), BUILTIN_CARDS.map((card) => card.id).sort());
+
+  const { card } = await restarted.pickCardForGate();
+  assert.notEqual(card.id, cycle.at(-1));
+  assert.equal(mockChrome._state.sessionRules.length, 0);
 });
 
 test("adding and removing custom sites updates dynamic rules and sweeps open tabs", async () => {
@@ -368,8 +405,8 @@ test("schema v1/v2/v3->v4 migration resets stale AGC baseline, updates URL, and 
   assert.equal(migrated.filmyMode.pttShortcut, "Space");
 
   const picked = await controller.pickCardForGate();
-  assert.equal(picked.card.id, "main-barbaad");
-  assert.equal(picked.activeCardCount, 1);
+  assert.ok(BUILTIN_CARDS.some((card) => card.id === picked.card.id));
+  assert.equal(picked.activeCardCount, BUILTIN_CARDS.length);
 
   const gateState = await controller.getGateState("instagram.com");
   assert.deepEqual(gateState.blockedDomains, ["instagram.com", "x.com"]);

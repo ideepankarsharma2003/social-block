@@ -1,56 +1,26 @@
 import { isValidHttpUrl } from "./domains.js";
+import { BUILTIN_CARDS } from "./scenes.js";
 
-export const BUILTIN_CARDS = [
-  {
-    id: "main-barbaad",
-    title: "dramatic rain confession",
-    category: "bollywood",
-    speechLang: "hi-IN",
-    setup: "mere itne kareeb mat aao, main tumhe barbaad kar dungi — you opening reels at 1 am:",
-    clue: "dramatic raaz movie dialogue before ruining your sleep schedule (5 words, starts with 'main...')",
-    blankDisplay: "____ ______ ____ _____ ____",
-    answers: [
-      "main barbaad hona chahta hoon",
-      "mai barbad hona chahta hu",
-      "main barbad hona chahta hoon",
-      "main barbaad hona chahta hu",
-      "mai barbaad hona chahta hoon",
-      "mai barbaad hona chahta hu",
-      "mein barbaad hona chahta hoon",
-      "mein barbad hona chahta hu",
-      "main barbad hona chahta hu",
-      "main barbaad hona chahta hun",
-      "mai barbad hona chahta hun",
-      "mai barbaad hona chahta hun",
-      "main barbad hona chahta hun",
-      "main barbaad hona chahta",
-      "mai barbad hona chahta",
-      "मैं बर्बाद होना चाहता हूँ",
-      "मैं बर्बाद होना चाहता हूं",
-      "मैं बरबाद होना चाहता हूँ",
-      "मैं बरबाद होना चाहता हूं",
-      "मे बर्बाद होना चाहता हूं",
-      "मे बर्बाद होना चाहता हूँ"
-    ],
-    hint: "starts with 'main barbaad...' — iconic raaz (2002) dialogue.",
-    image: "assets/cards/main-barbaad.svg",
-    faceOverlay: true,
-    imageAlt: "Original illustration of dramatic rain and a silhouette facing a glowing phone"
-  }
-];
+export { BUILTIN_CARDS };
 
-/**
- * Merge enabled built-in cards and valid custom cards.
- * Guarantees at least one card is always returned.
- */
+export const DEFAULT_CARD_IMAGE = "assets/cards/main-barbaad.svg";
+
+/** A pack import must not shadow a built-in or add the same card twice. */
+export function getNewCustomCards(candidates, existing = []) {
+  const seen = new Set([...BUILTIN_CARDS, ...existing].map((c) => c.id));
+  return (Array.isArray(candidates) ? candidates : []).filter((c) => {
+    if (!c?.id || seen.has(c.id) || !Array.isArray(c.answers) || !c.answers.length) return false;
+    seen.add(c.id);
+    return true;
+  });
+}
+
 export function getActiveCards(customCards = [], disabledCardIds = []) {
   const disabled = new Set(Array.isArray(disabledCardIds) ? disabledCardIds : []);
-  const activeBuiltins = BUILTIN_CARDS.filter((c) => !disabled.has(c.id));
-  const activeCustom = (Array.isArray(customCards) ? customCards : []).filter(
-    (c) => c && c.id && !disabled.has(c.id) && Array.isArray(c.answers) && c.answers.length > 0
-  );
-  const merged = [...activeBuiltins, ...activeCustom];
-  return merged.length > 0 ? merged : [BUILTIN_CARDS[0]];
+  const cards = [...BUILTIN_CARDS, ...getNewCustomCards(customCards)];
+  const enabled = cards.filter((c) => !disabled.has(c.id));
+  // Keep the gate usable with a legacy all-disabled configuration.
+  return enabled.length ? enabled : [BUILTIN_CARDS[0]];
 }
 
 /** Fisher-Yates shuffle returning a new array. */
@@ -63,65 +33,37 @@ export function shuffleIds(ids, rng = Math.random) {
   return arr;
 }
 
-/**
- * Pick the next meme card using a shuffle-bag queue:
- * - On the very first challenge (hasSeenFirstCard === false), always serves
- *   'main-barbaad' if it is active, then seeds the remaining shuffled cards.
- * - Never repeats the exact same card back-to-back when more than 1 card exists.
- */
+/** Deal every enabled scene once, then reshuffle. A tab can show an older
+ * scene than the last draw when other tabs have opened in the meantime. */
 export function pickNextCard({
   cards,
   deckQueue = [],
   lastCardId = null,
-  hasSeenFirstCard = false,
+  excludeCardId = null,
   rng = Math.random
 }) {
-  const pool = Array.isArray(cards) && cards.length > 0 ? cards : [BUILTIN_CARDS[0]];
-  const byId = new Map(pool.map((c) => [c.id, c]));
+  const pool = Array.isArray(cards) && cards.length ? cards : [BUILTIN_CARDS[0]];
+  const byId = new Map(pool.map((card) => [card.id, card]));
+  let queue = [...new Set(Array.isArray(deckQueue) ? deckQueue : [])]
+    .filter((id) => byId.has(id) && id !== lastCardId);
 
-  if (!hasSeenFirstCard && byId.has("main-barbaad")) {
-    const first = byId.get("main-barbaad");
-    const rest = shuffleIds(
-      pool.filter((c) => c.id !== first.id).map((c) => c.id),
-      rng
-    );
-    return {
-      card: first,
-      nextQueue: rest,
-      nextLastCardId: first.id,
-      hasSeenFirstCard: true
-    };
+  if (!queue.length || (queue.length === 1 && queue[0] === excludeCardId)) {
+    queue = shuffleIds([...byId.keys()], rng);
   }
 
-  let queue = (Array.isArray(deckQueue) ? deckQueue : []).filter((id) => byId.has(id));
-
-  if (queue.length === 0) {
-    queue = shuffleIds(
-      pool.map((c) => c.id),
-      rng
-    );
-    if (queue.length > 1 && queue[0] === lastCardId) {
-      // Swap first element with a later element to avoid back-to-back repeats.
-      const swapIdx = queue.length > 2 ? 1 + Math.floor(rng() * (queue.length - 1)) : 1;
-      [queue[0], queue[swapIdx]] = [queue[swapIdx], queue[0]];
-    }
-  }
-
-  const chosenId = queue[0];
-  const nextQueue = queue.slice(1);
-  return {
-    card: byId.get(chosenId) || pool[0],
-    nextQueue,
-    nextLastCardId: chosenId,
-    hasSeenFirstCard: true
-  };
+  // Move a conflict to later in the round instead of discarding that card.
+  let index = queue.findIndex((id) => id !== lastCardId && id !== excludeCardId);
+  // With two cards and two tabs, prefer changing the scene in this tab.
+  if (index < 0) index = queue.findIndex((id) => id !== excludeCardId);
+  const [chosenId] = queue.splice(Math.max(0, index), 1);
+  return { card: byId.get(chosenId), nextQueue: queue, nextLastCardId: chosenId };
 }
 
 /** Validate and sanitize an image reference for a custom card. */
 export function sanitizeCardImage(image) {
-  if (typeof image !== "string") return "assets/cards/main-barbaad.svg";
+  if (typeof image !== "string") return DEFAULT_CARD_IMAGE;
   const trimmed = image.trim();
-  if (!trimmed) return "assets/cards/main-barbaad.svg";
+  if (!trimmed) return DEFAULT_CARD_IMAGE;
   if (
     trimmed.startsWith("assets/cards/") &&
     !trimmed.includes("..") &&
@@ -130,12 +72,12 @@ export function sanitizeCardImage(image) {
     return trimmed;
   }
   if (/^data:image\/(png|jpeg|jpg|webp|gif|svg\+xml);base64,/i.test(trimmed)) {
-    return trimmed.length <= 450_000 ? trimmed : "assets/cards/main-barbaad.svg";
+    return trimmed.length <= 450_000 ? trimmed : DEFAULT_CARD_IMAGE;
   }
   if (isValidHttpUrl(trimmed) && trimmed.startsWith("https://")) {
     return trimmed;
   }
-  return "assets/cards/main-barbaad.svg";
+  return DEFAULT_CARD_IMAGE;
 }
 
 /** Validate and normalize a custom or imported card object. Returns null if invalid. */

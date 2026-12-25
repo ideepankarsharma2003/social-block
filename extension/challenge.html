@@ -20,20 +20,25 @@
         <span class="site-pill" id="site-pill">instagram.com · blocked</span>
       </div>
       <div class="top-actions">
-        <button type="button" class="ghost-btn" id="different-meme-btn">different meme ↻</button>
+        <button type="button" class="ghost-btn" id="different-meme-btn" hidden>next scene ↻</button>
         <button type="button" class="ghost-btn" id="open-settings-btn">settings</button>
       </div>
     </header>
 
     <main class="gate-card" role="main" aria-labelledby="gate-heading">
-      <!-- Left visual stage: crisp 1:1 framed meme still + caption -->
-      <section class="meme-stage" aria-label="Meme prompt">
+      <!-- Film title and meme caption stay outside the still. -->
+      <section class="meme-stage" aria-label="Meme prompt" aria-live="polite">
+        <div class="scene-info">
+          <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+            <path d="M3 10h18v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM3 10 2 6l18-4 1 4zM7 5l3 3m3-4 3 3"/>
+          </svg>
+          <span id="card-category"></span>
+          <span class="scene-position" id="card-position"></span>
+        </div>
         <div class="poster-frame" id="poster-frame">
-          <img id="card-image" src="assets/cards/main-barbaad.svg" alt="" class="poster-img" />
-          <div class="poster-rain" aria-hidden="true"></div>
+          <img id="card-image" alt="" class="poster-img" />
           <div class="poster-vignette" aria-hidden="true"></div>
           <div id="face-icon-stack" class="face-icon-stack" aria-hidden="true" hidden></div>
-          <span class="category-tag" id="card-category">bollywood</span>
         </div>
         <p class="setup-caption" id="card-setup"></p>
       </section>
@@ -95,10 +100,10 @@
               <span class="vbar"></span><span class="vbar"></span><span class="vbar"></span><span class="vbar"></span>
             </div>
 
-            <div id="barbaadi-meter-wrap" class="barbaadi-meter-wrap" aria-label="Barbaadi loudness meter">
-              <div class="barbaadi-track">
-                <div id="barbaadi-fill" class="barbaadi-fill"></div>
-                <div id="barbaadi-peak" class="barbaadi-peak"></div>
+            <div id="voice-meter-wrap" class="voice-meter-wrap" aria-label="Voice intensity">
+              <div class="voice-track">
+                <div id="voice-fill" class="voice-fill"></div>
+                <div id="voice-peak" class="voice-peak"></div>
               </div>
               <div class="zone-labels">
                 <span id="meter-min-label" class="zlabel zlabel-min">min · 1m</span>
@@ -127,7 +132,7 @@
               autocapitalize="none"
               spellcheck="false"
               placeholder="type the dialogue..."
-              aria-describedby="card-clue feedback-region"
+              aria-describedby="card-category card-setup card-clue feedback-region"
               required
             />
             <button type="submit" id="unlock-btn" class="primary-btn">

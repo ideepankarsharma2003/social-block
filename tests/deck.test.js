@@ -3,66 +3,82 @@ import assert from "node:assert/strict";
 import {
   BUILTIN_CARDS,
   getActiveCards,
+  getNewCustomCards,
   parseImportedPack,
   pickNextCard,
   validateCardPayload
 } from "../extension/lib/deck.js";
 
-test("built-in deck has only the single Raaz main-barbaad card and serves it first", () => {
-  assert.equal(BUILTIN_CARDS.length, 1);
-  assert.equal(BUILTIN_CARDS[0].id, "main-barbaad");
-  assert.equal(BUILTIN_CARDS[0].image, "assets/cards/main-barbaad.svg");
-
-  const res = pickNextCard({
-    cards: BUILTIN_CARDS,
-    deckQueue: [],
-    lastCardId: null,
-    hasSeenFirstCard: false
-  });
-  assert.equal(res.card.id, "main-barbaad");
-  assert.equal(res.hasSeenFirstCard, true);
-  assert.equal(res.nextQueue.length, 0);
+test("each film has its own offline scene, matching blanks and a clue", () => {
+  assert.equal(BUILTIN_CARDS.length, 20);
+  for (const key of ["id", "title", "image", "setup", "clue"]) {
+    assert.equal(new Set(BUILTIN_CARDS.map((c) => c[key])).size, BUILTIN_CARDS.length, key);
+  }
+  for (const card of BUILTIN_CARDS) {
+    assert.match(card.image, /^assets\/cards\/[a-z-]+\.webp$/);
+    assert.equal(card.speechLang, "hi-IN");
+    assert.ok(card.imageAlt && card.clue && card.hint);
+    assert.equal(card.blankDisplay, card.answers[0].replace(/\S/g, "_"));
+    assert.doesNotMatch(JSON.stringify(card), /barbaad|raaz|बर्बाद/i);
+  }
 });
 
-test("shuffle bag visits all cards without repeating back-to-back across bag boundaries", () => {
-  const custom1 = validateCardPayload({ id: "custom-a", clue: "a", answers: ["alpha"] });
-  const custom2 = validateCardPayload({ id: "custom-b", clue: "b", answers: ["beta"] });
-  const multiDeck = [BUILTIN_CARDS[0], custom1, custom2];
+test("the first visit shuffles too, with no special first scene", () => {
+  const cards = BUILTIN_CARDS;
+  assert.equal(pickNextCard({ cards, rng: () => 0 }).card.id, cards[1].id);
+  assert.equal(pickNextCard({ cards, rng: () => 0.999 }).card.id, cards[0].id);
+});
 
-  let state = {
-    deckQueue: [],
-    lastCardId: null,
-    hasSeenFirstCard: false
-  };
-
-  const seenFirstCycle = [];
-  for (let i = 0; i < multiDeck.length; i++) {
-    const picked = pickNextCard({
-      cards: multiDeck,
-      deckQueue: state.deckQueue,
-      lastCardId: state.lastCardId,
-      hasSeenFirstCard: state.hasSeenFirstCard
-    });
-    assert.notEqual(picked.card.id, state.lastCardId);
-    seenFirstCycle.push(picked.card.id);
-    state = {
-      deckQueue: picked.nextQueue,
-      lastCardId: picked.nextLastCardId,
-      hasSeenFirstCard: picked.hasSeenFirstCard
-    };
+test("visits, reloads and skips deal a full round before repeating, even across reshuffles", () => {
+  const custom = validateCardPayload({ id: "chai", answers: ["chai peene chale"] });
+  const cards = getActiveCards([custom], ["geet"]);
+  let lastCardId = null;
+  let deckQueue = [];
+  for (let round = 0; round < 10; round++) {
+    const seen = new Set();
+    for (let i = 0; i < cards.length; i++) {
+      const picked = pickNextCard({
+        cards, deckQueue, lastCardId,
+        excludeCardId: i % 2 ? lastCardId : null,
+        rng: () => round % 2 ? 0.95 : 0
+      });
+      assert.notEqual(picked.card.id, lastCardId);
+      assert.equal(picked.nextQueue.length, cards.length - i - 1);
+      seen.add(picked.card.id);
+      deckQueue = picked.nextQueue;
+      lastCardId = picked.nextLastCardId;
+    }
+    assert.deepEqual(seen, new Set(cards.map((card) => card.id)));
   }
+});
 
-  // Every card visited exactly once in first full cycle
-  assert.equal(new Set(seenFirstCycle).size, multiDeck.length);
-
-  // Crossing into next shuffled bag never repeats lastCardId immediately
-  const nextPicked = pickNextCard({
-    cards: multiDeck,
-    deckQueue: state.deckQueue,
-    lastCardId: state.lastCardId,
-    hasSeenFirstCard: state.hasSeenFirstCard
+test("an older tab can skip its own scene without losing a queued card", () => {
+  const cards = BUILTIN_CARDS.slice(0, 3);
+  const [a, b, c] = cards.map((card) => card.id);
+  const draw = pickNextCard({
+    cards, lastCardId: a, excludeCardId: b, deckQueue: [a, "retired", b, c, c]
   });
-  assert.notEqual(nextPicked.card.id, state.lastCardId);
+  assert.equal(draw.card.id, c);
+  assert.deepEqual(draw.nextQueue, [b]);
+  const next = pickNextCard({ cards, lastCardId: c, excludeCardId: b, deckQueue: [b] });
+  assert.equal(next.card.id, a);
+  assert.ok(next.nextQueue.includes(b));
+  const pair = pickNextCard({ cards: cards.slice(0, 2), lastCardId: a, excludeCardId: b });
+  assert.equal(pair.card.id, a);
+});
+
+test("duplicate imports cannot replace built-ins or repeat a custom scene", () => {
+  const custom = validateCardPayload({ id: "chai", answers: ["chai peene chale"] });
+  const dupe = validateCardPayload({ id: BUILTIN_CARDS[0].id, answers: ["never"] });
+  assert.deepEqual(getNewCustomCards([dupe, custom, custom]), [custom]);
+  assert.deepEqual(getNewCustomCards([custom], [custom]), []);
+  const cards = getActiveCards([dupe, custom, custom]);
+  assert.equal(cards.length, BUILTIN_CARDS.length + 1);
+  assert.equal(cards[0], BUILTIN_CARDS[0]);
+  const single = getActiveCards([custom], BUILTIN_CARDS.map((c) => c.id));
+  const pick = pickNextCard({ cards: single, deckQueue: ["main-barbaad"], lastCardId: "chai" });
+  assert.equal(pick.card.id, "chai");
+  assert.deepEqual(pick.nextQueue, []);
 });
 
 test("getActiveCards merges custom cards and falls back cleanly if all are disabled", () => {

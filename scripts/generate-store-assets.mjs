@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import zlib from "node:zlib";
+import { BUILTIN_CARDS } from "../extension/lib/scenes.js";
 import { BRAND_ICON_SVGS } from "../extension/lib/site-icons.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -21,6 +22,7 @@ const MIME_TYPES = {
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
   ".svg": "image/svg+xml",
   ".json": "application/json"
 };
@@ -157,6 +159,7 @@ function renderShieldPng(size) {
 }
 
 function renderGateScreenshotHtml() {
+  const scene = BUILTIN_CARDS[0];
   const ig = BRAND_ICON_SVGS["instagram.com"];
   const x = BRAND_ICON_SVGS["x.com"];
   const yt = BRAND_ICON_SVGS["youtube.com"];
@@ -172,8 +175,8 @@ function renderGateScreenshotHtml() {
     * { animation: none !important; transition: none !important; }
     html, body { width: 1280px; height: 800px; overflow: hidden; }
     .page-shell { min-height: 800px; height: 800px; padding: 18px 24px; justify-content: center; }
-    .barbaadi-fill { width: 64%; }
-    .barbaadi-peak { left: 68%; opacity: 0.95; }
+    .voice-fill { width: 64%; }
+    .voice-peak { left: 68%; opacity: 0.95; }
     .vbar:nth-child(4n+1) { height: 10px; background: #a3e635; }
     .vbar:nth-child(4n+2) { height: 16px; background: #a3e635; }
     .vbar:nth-child(4n+3) { height: 12px; background: #a3e635; }
@@ -190,14 +193,16 @@ function renderGateScreenshotHtml() {
         <span class="site-pill">instagram.com · blocked</span>
       </div>
       <div class="top-actions">
+        <button type="button" class="ghost-btn">next scene ↻</button>
         <button type="button" class="ghost-btn">settings</button>
       </div>
     </header>
 
     <main class="gate-card">
       <section class="meme-stage">
+        <div class="scene-info">${scene.title}<span class="scene-position">1 / ${BUILTIN_CARDS.length}</span></div>
         <div class="poster-frame">
-          <img src="/assets/cards/main-barbaad.svg" alt="" class="poster-img" />
+          <img src="/${scene.image}" alt="" class="poster-img" />
           <div class="poster-vignette"></div>
           <div class="face-icon-stack">
             <div class="stack-icon-tile is-brand-tile" data-depth="3"><img src="${rd}" alt="" /></div>
@@ -206,9 +211,8 @@ function renderGateScreenshotHtml() {
             <div class="stack-icon-tile is-brand-tile" data-depth="0"><img src="${ig}" alt="" /></div>
             <span class="stack-count-badge">4</span>
           </div>
-          <span class="category-tag">bollywood</span>
         </div>
-        <p class="setup-caption">mere itne kareeb mat aao, main tumhe barbaad kar dungi — you opening reels at 1 am:</p>
+        <p class="setup-caption">${scene.setup}</p>
       </section>
 
       <div class="interaction-stage">
@@ -218,10 +222,10 @@ function renderGateScreenshotHtml() {
         </div>
 
         <div class="prompt-strip">
-          <p class="dialogue-blanks">____ _______ ____ ______ ____</p>
+          <p class="dialogue-blanks">${scene.blankDisplay}</p>
           <div class="clue-box">
             <span class="clue-label">clue</span>
-            <p class="clue-text">dramatic raaz movie dialogue before ruining your sleep schedule (5 words, starts with 'main...')</p>
+            <p class="clue-text">${scene.clue}</p>
           </div>
         </div>
 
@@ -243,10 +247,10 @@ function renderGateScreenshotHtml() {
             <span class="vbar"></span><span class="vbar"></span><span class="vbar"></span><span class="vbar"></span>
             <span class="vbar"></span><span class="vbar"></span><span class="vbar"></span><span class="vbar"></span>
           </div>
-          <div class="barbaadi-meter-wrap" data-active-zone="normal">
-            <div class="barbaadi-track">
-              <div class="barbaadi-fill"></div>
-              <div class="barbaadi-peak is-visible"></div>
+          <div class="voice-meter-wrap" data-active-zone="normal">
+            <div class="voice-track">
+              <div class="voice-fill"></div>
+              <div class="voice-peak is-visible"></div>
             </div>
             <div class="zone-labels">
               <span class="zlabel zlabel-min">min · 1m</span>
@@ -258,7 +262,7 @@ function renderGateScreenshotHtml() {
             <span>listening… release</span>
             <kbd class="shortcut-kbd">Space</kbd>
           </button>
-          <p class="filmy-transcript">heard: "main barbaad hona chahta hoon"</p>
+          <p class="filmy-transcript">heard: "${scene.answers[0]}"</p>
         </section>
 
         <section class="neighborly-section">
@@ -752,6 +756,7 @@ function renderSmallPromoHtml() {
 }
 
 function renderMarqueePromoHtml() {
+  const scene = BUILTIN_CARDS.find((card) => card.square) || BUILTIN_CARDS[0];
   const ig = BRAND_ICON_SVGS["instagram.com"];
   const x = BRAND_ICON_SVGS["x.com"];
   const yt = BRAND_ICON_SVGS["youtube.com"];
@@ -843,9 +848,9 @@ function renderMarqueePromoHtml() {
     .poster img.bg { width: 100%; height: 100%; object-fit: cover; display: block; }
     .stack {
       position: absolute;
-      left: 63%;
-      top: 26%;
-      transform: translate(-50%, -50%);
+      right: 8px;
+      bottom: 4px;
+      transform: scale(0.65);
       width: 64px;
       height: 64px;
     }
@@ -933,7 +938,7 @@ function renderMarqueePromoHtml() {
 
     <div class="stage">
       <div class="poster">
-        <img class="bg" src="/assets/cards/main-barbaad.svg" alt="" />
+        <img class="bg" src="/${scene.image}" alt="" />
         <div class="stack">
           <div class="tile t3"><img src="${rd}" alt="" /></div>
           <div class="tile t2"><img src="${yt}" alt="" /></div>
@@ -944,9 +949,9 @@ function renderMarqueePromoHtml() {
       </div>
       <div class="mini-ui">
         <div class="mini-title">finish the dialogue before you open <span>instagram</span></div>
-        <div class="blanks">____ _______ ____ ______ ____</div>
+        <div class="blanks">${scene.blankDisplay}</div>
         <div class="meter-card">
-          <div class="meter-lbl"><span>barbaadi meter</span><span>62% · 13m</span></div>
+          <div class="meter-lbl"><span>voice meter</span><span>62% · 13m</span></div>
           <div class="track"><div class="fill"></div></div>
         </div>
         <div class="pill-timer"><span>● 23:42 left</span><span>Lock now</span></div>

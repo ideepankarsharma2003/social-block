@@ -1,5 +1,8 @@
 import {
   BUILTIN_CARDS,
+  DEFAULT_CARD_IMAGE,
+  getActiveCards,
+  getNewCustomCards,
   parseImportedPack,
   validateCardPayload
 } from "./lib/deck.js";
@@ -31,6 +34,9 @@ import {
   supportsStandardSpeechApi
 } from "./lib/speech.js";
 import { getSettings, saveSettings } from "./lib/storage.js";
+
+const micTestCard = BUILTIN_CARDS[0];
+document.getElementById("test-dialogue").textContent = `“${micTestCard.answers[0]}”`;
 
 const saveToastEl = document.getElementById("save-toast");
 
@@ -314,25 +320,27 @@ function renderNeighborly() {
 
 function renderDeck() {
   cardsGridEl.innerHTML = "";
-  const disabledSet = new Set(settings.disabledCardIds || []);
-  const allCards = [...BUILTIN_CARDS, ...(settings.customCards || [])];
-  const activeCount = Math.max(1, allCards.filter((c) => !disabledSet.has(c.id)).length);
+  const allCards = [...BUILTIN_CARDS, ...getNewCustomCards(settings.customCards)];
+  const active = getActiveCards(settings.customCards, settings.disabledCardIds);
+  const activeIds = new Set(active.map((card) => card.id));
+  const activeCount = activeIds.size;
   if (deckCountBadgeEl) {
     deckCountBadgeEl.textContent = `${activeCount} active`;
   }
 
   for (const card of allCards) {
-    const isDisabled = disabledSet.has(card.id);
+    const isDisabled = !activeIds.has(card.id);
     const el = document.createElement("article");
     el.className = `meme-card-item ${isDisabled ? "is-disabled" : ""}`;
 
     const img = document.createElement("img");
     img.className = "meme-thumb";
-    img.src = card.image || "assets/cards/main-barbaad.svg";
+    img.loading = "lazy";
+    img.src = card.image || DEFAULT_CARD_IMAGE;
     img.alt = card.imageAlt || card.title;
     img.onerror = () => {
       img.onerror = null;
-      img.src = "assets/cards/main-barbaad.svg";
+      img.src = DEFAULT_CARD_IMAGE;
     };
 
     const body = document.createElement("div");
@@ -351,9 +359,12 @@ function renderDeck() {
     const toggle = document.createElement("input");
     toggle.type = "checkbox";
     toggle.checked = !isDisabled;
-    toggle.title = isDisabled ? "Enable card" : "Disable card";
+    toggle.setAttribute("aria-label", card.title);
+    toggle.disabled = !isDisabled && activeCount === 1;
+    toggle.title = toggle.disabled ? "Keep at least one scene active" : isDisabled ? "Enable card" : "Disable card";
     toggle.addEventListener("change", async () => {
-      const nextDisabled = new Set(settings.disabledCardIds || []);
+      const nextDisabled = new Set(settings.disabledCardIds);
+      for (const id of activeIds) nextDisabled.delete(id);
       if (toggle.checked) {
         nextDisabled.delete(card.id);
       } else {
@@ -372,15 +383,15 @@ function renderDeck() {
 
     const clue = document.createElement("p");
     clue.className = "meme-card-clue";
-    clue.textContent = card.clue;
+    clue.textContent = card.isCustom ? card.clue : `“${card.answers[0]}”`;
 
     const meta = document.createElement("div");
     meta.className = "meme-card-meta";
 
     const info = document.createElement("span");
-    info.textContent = `${card.category || "custom"} · ${card.answers.length} ${
-      card.answers.length === 1 ? "answer" : "answers"
-    }`;
+    info.textContent = card.isCustom
+      ? `custom · ${card.answers.length} ${card.answers.length === 1 ? "answer" : "answers"}`
+      : `Hindi · ${card.answers[0].split(" ").length} words`;
     meta.append(info);
 
     if (card.isCustom) {
@@ -390,7 +401,12 @@ function renderDeck() {
       delBtn.textContent = "Delete";
       delBtn.addEventListener("click", async () => {
         const nextCustom = (settings.customCards || []).filter((c) => c.id !== card.id);
-        settings = await saveSettings({ customCards: nextCustom });
+        // Removing the last active custom card restores a usable built-in.
+        const restoreDefault = !isDisabled && activeCount === 1;
+        const disabledCardIds = settings.disabledCardIds.filter(
+          (id) => id !== card.id && !(restoreDefault && id === BUILTIN_CARDS[0].id)
+        );
+        settings = await saveSettings({ customCards: nextCustom, disabledCardIds });
         renderDeck();
         showToast("Deleted card");
       });
@@ -526,7 +542,6 @@ createCardFormEl.addEventListener("submit", async (e) => {
   const nextCustom = [...(settings.customCards || []), card];
   settings = await saveSettings({ customCards: nextCustom });
   createCardFormEl.reset();
-  cardImageUrlInputEl.value = "assets/cards/main-barbaad.svg";
   createCardFormEl.hidden = true;
   renderDeck();
   showDeckStatus(`Added custom card "${card.title}".`);
@@ -554,8 +569,7 @@ importFileInputEl.addEventListener("change", async () => {
   try {
     const text = await file.text();
     const imported = parseImportedPack(text);
-    const existingIds = new Set((settings.customCards || []).map((c) => c.id));
-    const uniqueNew = imported.filter((c) => !existingIds.has(c.id));
+    const uniqueNew = getNewCustomCards(imported, settings.customCards);
     const nextCustom = [...(settings.customCards || []), ...uniqueNew];
     settings = await saveSettings({ customCards: nextCustom });
     renderDeck();
@@ -580,8 +594,7 @@ importUrlFormEl.addEventListener("submit", async (e) => {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const text = await res.text();
     const imported = parseImportedPack(text);
-    const existingIds = new Set((settings.customCards || []).map((c) => c.id));
-    const uniqueNew = imported.filter((c) => !existingIds.has(c.id));
+    const uniqueNew = getNewCustomCards(imported, settings.customCards);
     const nextCustom = [...(settings.customCards || []), ...uniqueNew];
     settings = await saveSettings({ customCards: nextCustom });
     importUrlInputEl.value = "";
@@ -888,7 +901,7 @@ bindHoldToRecord(calibrateVoiceBtnEl, {
   async onStart(isStillHeld) {
     calibrationStatusEl.hidden = false;
     calibrationStatusEl.className = "status-msg spaced-top";
-    calibrationStatusEl.textContent = "Listening... say 'main barbaad hona chahta hoon' normally.";
+    calibrationStatusEl.textContent = "Listening… say any sentence in your normal voice.";
     try {
       const meter = await createAudioMeterSession({
         onLevel: (rms) => {
@@ -953,7 +966,7 @@ bindHoldToRecord(testHindiBtnEl, {
     calibrationStatusEl.className = "status-msg spaced-top";
     calibrationStatusEl.textContent = `Listening (${resolvedTestLang} ${
       resolvedTestRequireLocal ? "on-device" : "free browser voice"
-    })... say 'main barbaad hona chahta hoon'.`;
+    })… say “${micTestCard.answers[0]}”.`;
     try {
       const meter = await createAudioMeterSession({
         onLevel: (rms) => {
@@ -997,7 +1010,7 @@ bindHoldToRecord(testHindiBtnEl, {
     );
     const verdict = evaluateFilmyAttempt({
       transcripts: speech.transcripts,
-      card: BUILTIN_CARDS[0],
+      card: micTestCard,
       rmsSamples: samples,
       baselineRms: settings.filmyMode?.baselineRms,
       minMinutes: bounds.minMinutes,

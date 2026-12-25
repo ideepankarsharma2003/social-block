@@ -93,7 +93,7 @@ body {
 .page-shell {
   position: relative;
   z-index: 1;
-  max-width: 960px;
+  max-width: 1024px;
   min-height: 100vh;
   margin: 0 auto;
   padding: 18px 24px 28px;
@@ -236,7 +236,7 @@ body {
 
 @media (min-width: 860px) {
   .gate-card {
-    grid-template-columns: minmax(310px, 370px) 1fr;
+    grid-template-columns: minmax(0, 0.93fr) minmax(0, 1fr);
     gap: 28px;
     align-items: center;
     padding: 26px;
@@ -244,6 +244,7 @@ body {
 }
 
 .meme-stage {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -255,14 +256,19 @@ body {
   overflow: hidden;
   background: #0d0e0d;
   border: 1px solid var(--card-border);
-  aspect-ratio: 1 / 1;
+  aspect-ratio: 16 / 9;
   width: 100%;
-  max-height: 360px;
   display: flex;
   align-items: center;
   justify-content: center;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
   transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.poster-frame.is-square {
+  aspect-ratio: 1;
+  max-width: 350px;
+  align-self: center;
 }
 
 .poster-frame.is-filmy-surge {
@@ -276,35 +282,7 @@ body {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  transform-origin: center 35%;
-  animation: ken-burns 14s ease-in-out infinite alternate;
-}
-
-@keyframes ken-burns {
-  0% { transform: scale(1) translate3d(0, 0, 0); }
-  100% { transform: scale(1.045) translate3d(-0.5%, -0.8%, 0); }
-}
-
-.poster-rain {
-  position: absolute;
-  inset: -40%;
-  pointer-events: none;
-  z-index: 4;
-  opacity: 0.22;
-  background-image: repeating-linear-gradient(
-    112deg,
-    transparent 0px,
-    transparent 26px,
-    rgba(214, 232, 255, 0.28) 26px,
-    rgba(214, 232, 255, 0.28) 27.5px
-  );
-  animation: rain-fall 1.35s linear infinite;
-}
-
-@keyframes rain-fall {
-  from { transform: translate3d(0, -18%, 0); }
-  to { transform: translate3d(-6%, 18%, 0); }
+  object-fit: contain;
 }
 
 .poster-vignette {
@@ -315,38 +293,38 @@ body {
   background: radial-gradient(circle at 50% 45%, transparent 48%, rgba(7, 8, 7, 0.45) 100%);
 }
 
-.category-tag {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.03em;
+.scene-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   color: var(--accent-hover);
-  background: rgba(7, 8, 7, 0.78);
-  backdrop-filter: blur(8px);
-  border: 1px solid rgba(163, 230, 53, 0.25);
-  padding: 3px 10px;
-  border-radius: 999px;
-  z-index: 12;
+  font-weight: 700;
+  font-size: 14px;
+  overflow-wrap: anywhere;
 }
 
-/* macOS Finder-style stacked blocked-site favicon overlay on the meme face */
+.scene-info svg {
+  flex-shrink: 0;
+}
+
+.scene-position {
+  margin-left: auto;
+  white-space: nowrap;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+/* Keep the blocked site's badge off the actors' faces. */
 .face-icon-stack {
   position: absolute;
-  left: 63%;
-  top: 25.5%;
-  transform: translate(-50%, -50%);
+  right: 18px;
+  bottom: 14px;
+  transform: scale(0.46);
+  transform-origin: bottom right;
   width: 86px;
   height: 86px;
   z-index: 10;
-  pointer-events: auto;
-  animation: stack-float 4.6s ease-in-out infinite alternate;
-}
-
-@keyframes stack-float {
-  0% { transform: translate(-50%, -50%) translateY(0px); }
-  100% { transform: translate(-50%, -50%) translateY(-4px); }
 }
 
 .stack-icon-tile[data-depth="0"]::after {
@@ -489,9 +467,11 @@ body {
 
 .setup-caption {
   margin: 0;
-  font-size: 13.5px;
-  color: var(--text-muted);
-  font-weight: 500;
+  font-size: 16px;
+  color: var(--text);
+  font-weight: 600;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
   line-height: 1.45;
 }
 
@@ -641,6 +621,7 @@ body {
   gap: 10px;
 }
 
+.mode-switcher[hidden],
 .filmy-panel[hidden],
 .answer-form[hidden] {
   display: none;
@@ -748,11 +729,11 @@ body {
   background: var(--accent);
 }
 
-.barbaadi-meter-wrap {
+.voice-meter-wrap {
   margin-bottom: 12px;
 }
 
-.barbaadi-track {
+.voice-track {
   position: relative;
   height: 16px;
   border-radius: 999px;
@@ -762,14 +743,14 @@ body {
   overflow: hidden;
 }
 
-.barbaadi-fill {
+.voice-fill {
   height: 100%;
   width: 0%;
   background: linear-gradient(90deg, #65a30d 0%, #a3e635 50%, #facc15 80%, #fb923c 100%);
   transition: width 50ms linear;
 }
 
-.barbaadi-peak {
+.voice-peak {
   position: absolute;
   top: 1px;
   bottom: 1px;
@@ -782,7 +763,7 @@ body {
   transition: left 60ms linear, opacity 0.15s ease;
 }
 
-.barbaadi-peak.is-visible {
+.voice-peak.is-visible {
   opacity: 0.95;
 }
 
@@ -814,17 +795,17 @@ body {
   white-space: nowrap;
 }
 
-.barbaadi-meter-wrap[data-active-zone="quiet"] .zlabel-min {
+.voice-meter-wrap[data-active-zone="quiet"] .zlabel-min {
   color: var(--accent-hover);
   font-weight: 700;
 }
 
-.barbaadi-meter-wrap[data-active-zone="normal"] .zlabel-mid {
+.voice-meter-wrap[data-active-zone="normal"] .zlabel-mid {
   color: var(--amber);
   font-weight: 700;
 }
 
-.barbaadi-meter-wrap[data-active-zone="full-filmy"] .zlabel-max {
+.voice-meter-wrap[data-active-zone="full-filmy"] .zlabel-max {
   color: #fb923c;
   font-weight: 800;
 }
@@ -1120,8 +1101,13 @@ body {
   .gate-card {
     padding: 18px;
   }
-  .poster-frame {
-    max-height: 250px;
+  .meme-stage {
+    width: 100%;
+    max-width: 460px;
+    justify-self: center;
+  }
+  .poster-frame.is-square {
+    max-width: 260px;
   }
   .gate-heading {
     font-size: 22px;
@@ -1129,6 +1115,9 @@ body {
 }
 
 @media (max-width: 540px) {
+  .top-bar {
+    flex-wrap: wrap;
+  }
   .wordmark {
     display: none;
   }
@@ -1145,7 +1134,6 @@ body {
   .ambient-orb,
   .gate-card,
   .poster-img,
-  .poster-rain,
   .face-icon-stack,
   .stack-icon-tile[data-depth="0"]::after,
   .voice-bars:not(.is-live) .vbar,

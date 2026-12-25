@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { BUILTIN_CARDS } from "../extension/lib/deck.js";
+import { BUILTIN_CARDS, DEFAULT_CARD_IMAGE } from "../extension/lib/deck.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const EXT = path.join(ROOT, "extension");
@@ -28,6 +28,7 @@ const filesToCheck = [
   ...(manifest.web_accessible_resources?.flatMap((r) => r.resources) || []),
   ...Object.values(manifest.icons || {}),
   ...Object.values(manifest.action?.default_icon || {}),
+  DEFAULT_CARD_IMAGE,
   ...BUILTIN_CARDS.map((c) => c.image),
   ...BUILTIN_CARDS.map((c) => c.fallbackImage)
 ].filter(Boolean);
@@ -75,6 +76,11 @@ for (const rel of cardAssets) {
     }
     if (buf.length > 500_000) {
       fail(`JPEG ${rel} exceeds 500 KB (${buf.length} bytes)`);
+    }
+  } else if (rel.endsWith(".webp")) {
+    if (buf.toString("ascii", 0, 4) !== "RIFF" || buf.toString("ascii", 8, 12) !== "WEBP" ||
+        buf.readUInt32LE(4) + 8 !== buf.length || buf.length > 500_000) {
+      fail(`Invalid or oversized WebP file: ${rel}`);
     }
   } else if (rel.endsWith(".png")) {
     if (!buf.subarray(0, 8).equals(PNG_SIG)) {

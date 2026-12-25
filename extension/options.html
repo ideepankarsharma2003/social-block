@@ -226,7 +226,7 @@
           <div class="filmy-box">
             <h3>2. Mic test &amp; optional calibration</h3>
             <p class="section-desc compact">
-              Works out of the box with built-in volume levels scaling smoothly between your lower and upper limits. Test your voice below — only calibrate if your mic runs unusually loud or quiet.
+              Works out of the box with built-in volume levels scaling smoothly between your lower and upper limits. For the mic test, hold the button and say <em id="test-dialogue"></em>.
             </p>
             <div class="meter-track" aria-hidden="true">
               <div id="settings-meter-fill" class="meter-fill"></div>
@@ -240,7 +240,7 @@
             <details id="calibration-disclosure" class="calibration-disclosure">
               <summary>Fine-tune mic sensitivity (optional)</summary>
               <p class="section-desc compact spaced-top">
-                Hold and say <em>“main barbaad hona chahta hoon”</em> in your normal speaking voice to override the built-in thresholds.
+                Hold the button and say any sentence in your normal speaking voice. Only your volume matters here.
               </p>
               <div class="filmy-actions-row">
                 <button type="button" id="calibrate-voice-btn" class="btn-secondary">
@@ -265,10 +265,10 @@
           <div>
             <div class="deck-title-row">
               <h2 id="deck-heading">Challenge Cards</h2>
-              <span id="deck-count-badge" class="count-pill">1 active</span>
+              <span id="deck-count-badge" class="count-pill"></span>
             </div>
             <p class="section-desc">
-              Starts with the iconic <em>Raaz</em> dialogue (<code>main barbaad hona chahta hoon</code>). You can also add or import custom meme cards below.
+              Each visit or refresh deals a new scene. Every active card gets a turn before the deck shuffles again. Keep two or more on for variety.
             </p>
           </div>
           <div class="deck-tools">
@@ -322,7 +322,7 @@
             </label>
             <label>
               <span>Artwork preset or https:// image URL</span>
-              <input id="card-image-url-input" type="text" value="assets/cards/main-barbaad.svg" />
+              <input id="card-image-url-input" type="text" placeholder="Leave blank for the default illustration" />
             </label>
             <label class="full-span">
               <span>Or upload a local meme image (auto-resized under 300 KB)</span>

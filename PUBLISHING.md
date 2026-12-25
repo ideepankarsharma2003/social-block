@@ -1,6 +1,6 @@
 # Publishing Social Block (Free & Paid Store Options)
 
-Generate your store-ready `.zip` bundle anytime with:
+Run the packaging command to generate the extension ZIP and the optional scene pack.
 
 ```bash
 npm run package
@@ -49,12 +49,12 @@ Microsoft Edge Add-ons charges **no developer registration fee** and installs cl
 ## Option 3: Free Open-Source Distribution (GitHub Releases)
 
 If you want to distribute completely free with zero store gates:
-1. Tag the commit that matches the packaged code using the manifest version, such as `v1.8.1`.
-2. Attach the versioned ZIP from `dist/` to the GitHub Release.
+1. Tag the commit that matches the packaged code using the manifest version, such as `v1.9.0`.
+2. Attach the versioned ZIP and `social-block-scenes.json` from `dist/` to the GitHub release.
 3. Users can download and unzip it, then open `chrome://extensions` or `edge://extensions`, enable **Developer mode**, and select the folder containing `manifest.json` with **Load unpacked**.
 
 ---
 
 ## Release artwork
 
-The built-in `main-barbaad` card uses the original illustration at `extension/assets/cards/main-barbaad.svg`. The release ZIP excludes the legacy movie still.
+Version 1.9.0 bundles 20 caption-free WebP images from [these film scene sources](docs/scene-sources.md). The older Raaz still is excluded from the ZIP. The same 20 frames are embedded in the optional 1.8.x import pack. When adding more scenes, check the artwork rights, update the credits and refresh the screenshots.

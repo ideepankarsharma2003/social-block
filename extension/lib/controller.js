@@ -12,8 +12,8 @@ import {
   ensureDefaultSettings,
   getActivePasses,
   getSettings,
-  saveActivePasses,
-  saveSettings
+  ROTATION_KEY,
+  saveActivePasses
 } from "./storage.js";
 
 const EXPIRE_ALARM_PREFIX = "expire:";
@@ -224,40 +224,32 @@ export function createController(chromeApi = chrome, nowFn = () => Date.now()) {
 
   async function pickCardForGate({ excludeCardId = null } = {}) {
     return serialized(async () => {
-      const settings = await getSettings(chromeApi);
+      // Draws should never rewrite options, reset another tab’s voice UI, or
+      // carry forward the old single-scene queue from settings.deckState.
+      const [settings, stored] = await Promise.all([
+        getSettings(chromeApi),
+        chromeApi.storage.local.get(ROTATION_KEY)
+      ]);
       const activeCards = getActiveCards(settings.customCards, settings.disabledCardIds);
-      const deckState = settings.deckState || {};
-
-      let lastCardId = deckState.lastCardId || null;
-      let hasSeenFirstCard = Boolean(deckState.hasSeenFirstCard);
-      let deckQueue = Array.isArray(deckState.queue) ? [...deckState.queue] : [];
-
-      // If user clicked "different meme", force skipping current card.
-      if (excludeCardId) {
-        hasSeenFirstCard = true;
-        lastCardId = excludeCardId;
-        deckQueue = deckQueue.filter((id) => id !== excludeCardId);
-      }
-
+      const rotation = stored[ROTATION_KEY] || {};
+      const ids = activeCards.map((c) => c.id);
+      const sameDeck = Array.isArray(rotation.ids) && rotation.ids.length === ids.length &&
+        ids.every((id, i) => id === rotation.ids[i]);
       const picked = pickNextCard({
         cards: activeCards,
-        deckQueue,
-        lastCardId,
-        hasSeenFirstCard
+        deckQueue: sameDeck ? rotation.queue : [],
+        lastCardId: rotation.lastCardId,
+        excludeCardId
+      });
+      await chromeApi.storage.local.set({
+        [ROTATION_KEY]: { ids, queue: picked.nextQueue, lastCardId: picked.nextLastCardId }
       });
 
-      await saveSettings(
-        {
-          deckState: {
-            queue: picked.nextQueue,
-            lastCardId: picked.nextLastCardId,
-            hasSeenFirstCard: picked.hasSeenFirstCard
-          }
-        },
-        chromeApi
-      );
-
-      return { card: picked.card, activeCardCount: activeCards.length };
+      return {
+        card: picked.card,
+        activeCardCount: activeCards.length,
+        position: activeCards.length - picked.nextQueue.length
+      };
     });
   }
 

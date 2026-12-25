@@ -6,6 +6,7 @@ import {
 } from "./filmy.js";
 import { DEFAULT_PTT_SHORTCUT, normalizePttShortcut } from "./shortcut.js";
 
+export const ROTATION_KEY = "socialBlockRotation";
 export const SETTINGS_KEY = "socialBlockSettings";
 export const ACTIVE_PASSES_KEY = "activePasses";
 export const SETTINGS_SCHEMA_VERSION = 4;
@@ -18,11 +19,6 @@ export const DEFAULT_SETTINGS = {
   neighborlyUrl: "https://yourneighborly.com",
   customCards: [],
   disabledCardIds: [],
-  deckState: {
-    queue: [],
-    lastCardId: null,
-    hasSeenFirstCard: false
-  },
   filmyMode: {
     enabled: true,
     allowBrowserSpeech: false,
@@ -86,15 +82,6 @@ export function normalizeSettings(raw) {
     ? base.disabledCardIds.filter((id) => typeof id === "string")
     : [];
 
-  const rawDeck = base.deckState && typeof base.deckState === "object" ? base.deckState : {};
-  const deckState = isLegacyV1
-    ? { queue: [], lastCardId: null, hasSeenFirstCard: false }
-    : {
-        queue: Array.isArray(rawDeck.queue) ? rawDeck.queue : [],
-        lastCardId: typeof rawDeck.lastCardId === "string" ? rawDeck.lastCardId : null,
-        hasSeenFirstCard: Boolean(rawDeck.hasSeenFirstCard)
-      };
-
   const rawFilmy = base.filmyMode && typeof base.filmyMode === "object" ? base.filmyMode : {};
   const rawBaseline = Number(rawFilmy.baselineRms);
   const filmyEnabled = isLegacyV1
@@ -130,7 +117,6 @@ export function normalizeSettings(raw) {
     neighborlyUrl,
     customCards,
     disabledCardIds,
-    deckState,
     filmyMode
   };
 }
