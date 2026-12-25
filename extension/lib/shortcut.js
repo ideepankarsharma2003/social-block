@@ -79,6 +79,7 @@ export function isEditableElement(el) {
 function isFocusedInteractiveControl(el, shortcutCode, allowButtons) {
   if (!el || typeof el !== "object") return false;
   const tag = typeof el.tagName === "string" ? el.tagName.toUpperCase() : "";
+  if (tag === "VIDEO" || tag === "AUDIO") return true;
   if (tag === "A" && (shortcutCode === "Space" || shortcutCode === "Enter")) {
     return true;
   }

@@ -181,6 +181,8 @@ body {
   background: rgba(24, 24, 27, 0.95);
 }
 
+.hint-toggle:focus-visible,
+.scene-hint a:focus-visible,
 .ghost-btn:focus-visible,
 .lime-outline-btn:focus-visible,
 .mode-tab:focus-visible,
@@ -283,6 +285,22 @@ body {
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+.poster-img[hidden] {
+  display: none;
+}
+
+video.poster-img {
+  position: relative;
+  z-index: 6;
+  background: #000;
+}
+
+.clip-error {
+  color: var(--amber);
+  font-size: 13px;
+  margin: 0;
 }
 
 .poster-vignette {
@@ -517,17 +535,85 @@ body {
   gap: 8px;
 }
 
-.dialogue-blanks {
-  margin: 0;
-  padding: 8px 12px;
+.dialogue-box {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+  padding: 7px 8px 7px 12px;
   border-radius: 10px;
   background: rgba(163, 230, 53, 0.06);
   border: 1px solid rgba(163, 230, 53, 0.16);
+}
+
+.dialogue-blanks, .scene-hint {
+  grid-area: 1 / 1;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.dialogue-blanks {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 14.5px;
   letter-spacing: 0.09em;
   color: var(--accent);
-  overflow-x: auto;
+  line-height: 1.45;
+}
+
+.hint-toggle {
+  grid-area: 1 / 2;
+  align-self: start;
+  padding: 7px 10px;
+  border: 1px solid rgba(163, 230, 53, 0.3);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent-hover);
+  background: rgba(163, 230, 53, 0.08);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.hint-toggle svg {
+  vertical-align: -3px;
+  margin-right: 2px;
+}
+
+.hint-toggle:hover {
+  background: rgba(163, 230, 53, 0.18);
+}
+
+.scene-hint {
+  padding: 2px 0;
+}
+
+.hint-instruction {
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.scene-hint strong {
+  display: block;
+  margin: 3px 0;
+  font-size: 18px;
+  line-height: 1.3;
+}
+
+.hint-site-note {
+  margin: 3px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.scene-hint a {
+  color: var(--accent-hover);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.8;
+  text-underline-offset: 3px;
 }
 
 .clue-box {
@@ -1120,6 +1206,16 @@ body {
   }
   .wordmark {
     display: none;
+  }
+  .dialogue-box {
+    column-gap: 6px;
+  }
+  .dialogue-blanks {
+    font-size: 12px;
+    letter-spacing: 0.04em;
+  }
+  .hint-toggle {
+    padding-inline: 7px;
   }
   .input-row {
     flex-direction: column;

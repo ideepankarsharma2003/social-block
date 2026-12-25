@@ -15,12 +15,30 @@ export function getNewCustomCards(candidates, existing = []) {
   });
 }
 
-export function getActiveCards(customCards = [], disabledCardIds = []) {
+// Preferences narrow the pool without changing the user's individual switches.
+export function normalizeDeckPreferences({ scenePreference, customMode } = {}) {
+  return {
+    scenePreference: ["bollywood", "hollywood"].includes(scenePreference) ? scenePreference : "both",
+    customMode: ["only", "off"].includes(customMode) ? customMode : "mix"
+  };
+}
+
+export function getDeckCards(customCards = [], preferences = {}) {
+  const { scenePreference, customMode } = normalizeDeckPreferences(preferences);
+  const custom = customMode === "off" ? [] : getNewCustomCards(customCards);
+  if (customMode === "only" && custom.length) return custom;
+  const builtins = BUILTIN_CARDS.filter((card) =>
+    scenePreference === "both" || card.category === scenePreference
+  );
+  return [...builtins, ...custom];
+}
+
+export function getActiveCards(customCards = [], disabledCardIds = [], preferences = {}) {
   const disabled = new Set(Array.isArray(disabledCardIds) ? disabledCardIds : []);
-  const cards = [...BUILTIN_CARDS, ...getNewCustomCards(customCards)];
+  const cards = getDeckCards(customCards, preferences);
   const enabled = cards.filter((c) => !disabled.has(c.id));
-  // Keep the gate usable with a legacy all-disabled configuration.
-  return enabled.length ? enabled : [BUILTIN_CARDS[0]];
+  // An older configuration may have every scene in the new selection off.
+  return enabled.length ? enabled : [cards[0]];
 }
 
 /** Fisher-Yates shuffle returning a new array. */
@@ -80,6 +98,56 @@ export function sanitizeCardImage(image) {
   return DEFAULT_CARD_IMAGE;
 }
 
+// Rebuild direct links from the media ID only. Sharing tags can identify the
+// sender, and a youtu.be redirect would hide YouTube from the blocklist note.
+function parseSceneLink(value) {
+  if (typeof value !== "string" || value.length > 512) return null;
+  const match = /^https:\/\/([a-z.]+)(\/[\w/-]+)(?:\?([^#\s]*))?$/i.exec(value.trim());
+  if (!match) return null;
+  const host = match[1].toLowerCase();
+  const path = match[2];
+  const params = new URLSearchParams(match[3]);
+  const only = (...keys) => [...params.keys()].every((key) => keys.includes(key));
+
+  if (host === "tenor.com" && /^\/view\/[\w-]+-gif-\d+$/.test(path) && only()) {
+    return { url: `https://tenor.com${path}`, label: "View GIF on Tenor" };
+  }
+  if (host === "instagram.com" || host === "www.instagram.com") {
+    const reel = /^\/reels?\/([\w-]{5,32})\/?$/.exec(path);
+    if (!reel || !only("igsh", "igshid", "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term")) {
+      return null;
+    }
+    return { url: `https://www.instagram.com/reel/${reel[1]}/`, label: "Watch Reel on Instagram" };
+  }
+
+  const youtube = ["www.youtube.com", "youtube.com", "m.youtube.com"].includes(host);
+  const sharingTags = ["si", "feature", "t", "start"];
+  if (youtube && path === "/watch" && only("v", ...sharingTags)) {
+    const ids = params.getAll("v");
+    if (ids.length === 1 && /^[\w-]{11}$/.test(ids[0])) {
+      return { url: `https://www.youtube.com/watch?v=${ids[0]}`, label: "Watch scene on YouTube" };
+    }
+  }
+  if (!only(...sharingTags)) return null;
+  const short = /^\/shorts\/([\w-]{11})\/?$/.exec(path);
+  if (youtube && short) {
+    return { url: `https://www.youtube.com/shorts/${short[1]}`, label: "Watch Short on YouTube" };
+  }
+  const video = /^\/([\w-]{11})\/?$/.exec(path);
+  if (host === "youtu.be" && video) {
+    return { url: `https://www.youtube.com/watch?v=${video[1]}`, label: "Watch scene on YouTube" };
+  }
+  return null;
+}
+
+export function sanitizeSceneUrl(value) {
+  return parseSceneLink(value)?.url ?? null;
+}
+
+export function getSceneLinkLabel(value) {
+  return parseSceneLink(value)?.label ?? "";
+}
+
 /** Validate and normalize a custom or imported card object. Returns null if invalid. */
 export function validateCardPayload(raw, fallbackIndex = 0) {
   if (!raw || typeof raw !== "object") return null;
@@ -96,11 +164,11 @@ export function validateCardPayload(raw, fallbackIndex = 0) {
   const clue =
     typeof raw.clue === "string" && raw.clue.trim()
       ? raw.clue.trim().slice(0, 220)
-      : "type the missing meme dialogue to unlock";
+      : "Use Show hint to see the line for this card.";
   const setup =
     typeof raw.setup === "string" && raw.setup.trim()
       ? raw.setup.trim().slice(0, 180)
-      : "you opened a blocked feed on autopilot:";
+      : "you opened a blocked feed on autopilot";
   const hint =
     typeof raw.hint === "string" && raw.hint.trim()
       ? raw.hint.trim().slice(0, 180)
@@ -127,6 +195,8 @@ export function validateCardPayload(raw, fallbackIndex = 0) {
     id: idSlug,
     title,
     category: "custom",
+    speechLang: raw.speechLang === "en-US" ? "en-US" : "hi-IN",
+    sceneUrl: sanitizeSceneUrl(raw.sceneUrl),
     setup,
     clue,
     blankDisplay,

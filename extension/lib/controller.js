@@ -230,7 +230,7 @@ export function createController(chromeApi = chrome, nowFn = () => Date.now()) {
         getSettings(chromeApi),
         chromeApi.storage.local.get(ROTATION_KEY)
       ]);
-      const activeCards = getActiveCards(settings.customCards, settings.disabledCardIds);
+      const activeCards = getActiveCards(settings.customCards, settings.disabledCardIds, settings);
       const rotation = stored[ROTATION_KEY] || {};
       const ids = activeCards.map((c) => c.id);
       const sameDeck = Array.isArray(rotation.ids) && rotation.ids.length === ids.length &&

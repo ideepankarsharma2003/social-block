@@ -6,17 +6,22 @@ import {
   getNewCustomCards,
   parseImportedPack,
   pickNextCard,
+  sanitizeSceneUrl,
   validateCardPayload
 } from "../extension/lib/deck.js";
 
-test("each film has its own offline scene, matching blanks and a clue", () => {
-  assert.equal(BUILTIN_CARDS.length, 20);
-  for (const key of ["id", "title", "image", "setup", "clue"]) {
+test("each film or TV show has its own offline scene, matching blanks and a clue", () => {
+  assert.equal(BUILTIN_CARDS.length, 40);
+  assert.equal(BUILTIN_CARDS.filter((c) => c.category === "bollywood").length, 20);
+  assert.equal(BUILTIN_CARDS.filter((c) => c.category === "hollywood").length, 20);
+  for (const key of ["id", "title", "image", "setup", "clue", "sceneUrl"]) {
     assert.equal(new Set(BUILTIN_CARDS.map((c) => c[key])).size, BUILTIN_CARDS.length, key);
   }
   for (const card of BUILTIN_CARDS) {
-    assert.match(card.image, /^assets\/cards\/[a-z-]+\.webp$/);
-    assert.equal(card.speechLang, "hi-IN");
+    assert.match(card.image, /^assets\/cards\/[a-z-]+\.(?:webp|jpg)$/);
+    assert.equal(card.speechLang, card.category === "hollywood" ? "en-US" : "hi-IN");
+    assert.ok(card.sceneUrl);
+    assert.equal(sanitizeSceneUrl(card.sceneUrl), card.sceneUrl, card.id);
     assert.ok(card.imageAlt && card.clue && card.hint);
     assert.equal(card.blankDisplay, card.answers[0].replace(/\S/g, "_"));
     assert.doesNotMatch(JSON.stringify(card), /barbaad|raaz|बर्बाद/i);
@@ -111,6 +116,36 @@ test("getActiveCards merges custom cards and falls back cleanly if all are disab
   assert.equal(allDisabled[0].id, BUILTIN_CARDS[0].id);
 });
 
+test("scene selection respects individual switches and mixes personal cards independently", () => {
+  const hindi = validateCardPayload({ id: "chai", answers: ["chai peene chale"] });
+  const english = validateCardPayload({ id: "coffee", answers: ["coffee break"], speechLang: "en-US" });
+  const custom = [hindi, english];
+  const disabled = ["geet", "reacher", "coffee"];
+
+  for (const scenePreference of ["hollywood", "bollywood", "both"]) {
+    const selected = BUILTIN_CARDS.filter((card) =>
+      (scenePreference === "both" || card.category === scenePreference) && !disabled.includes(card.id)
+    );
+    const draw = (customMode) => getActiveCards(custom, disabled, { scenePreference, customMode });
+    assert.deepEqual(draw("off"), selected);
+    assert.deepEqual(draw("mix"), [...selected, hindi]);
+    assert.deepEqual(draw("only"), [hindi]);
+  }
+  assert.deepEqual(disabled, ["geet", "reacher", "coffee"]);
+  assert.deepEqual(getActiveCards(custom), [...BUILTIN_CARDS, ...custom]);
+});
+
+test("an empty selection falls back inside the chosen collection", () => {
+  const hollywood = BUILTIN_CARDS.filter((c) => c.category === "hollywood");
+  const prefs = { scenePreference: "hollywood", customMode: "only" };
+  const chai = validateCardPayload({ id: "chai", answers: ["chai peene chale"] });
+  assert.deepEqual(getActiveCards([chai], ["chai"], prefs), [chai]);
+  assert.deepEqual(getActiveCards([], [], prefs), hollywood);
+  assert.deepEqual(getActiveCards([null, { id: "empty" }, hollywood[0]], [], prefs), hollywood);
+  const allEnglishOff = hollywood.map((card) => card.id);
+  assert.deepEqual(getActiveCards([chai], allEnglishOff, { ...prefs, customMode: "off" }), [hollywood[0]]);
+});
+
 test("parseImportedPack validates valid JSON packs and rejects invalid ones", () => {
   const validJson = JSON.stringify({
     cards: [
@@ -136,4 +171,40 @@ test("parseImportedPack validates valid JSON packs and rejects invalid ones", ()
 
   assert.throws(() => parseImportedPack("not json"), /Invalid JSON/);
   assert.throws(() => parseImportedPack(JSON.stringify({ cards: [] })), /No valid meme cards/);
+});
+
+test("all ten shows have English lines, offline art and direct GIF links", () => {
+  const shows = [
+    "Reacher", "The Punisher", "You", "Dexter", "The Flash", "Arrow",
+    "The Vampire Diaries", "Friends", "The Office", "Breaking Bad"
+  ];
+  for (const title of shows) {
+    const card = BUILTIN_CARDS.find((c) => c.title === title);
+    assert.equal(card?.speechLang, "en-US", title);
+    assert.ok(card.answers[0].trim().includes(" "));
+    assert.ok(card.image.startsWith("assets/cards/"));
+    assert.ok(card.sceneUrl.startsWith("https://tenor.com/view/"));
+  }
+});
+
+test("imported hints keep the accepted line and only support direct, trusted scene links", () => {
+  const [english, hindi] = parseImportedPack(JSON.stringify([
+    BUILTIN_CARDS.find((c) => c.id === "reacher"), BUILTIN_CARDS.find((c) => c.id === "gabbar")
+  ]));
+  assert.equal(english.speechLang, "en-US");
+  assert.equal(english.answers[0], "details matter");
+  assert.ok(english.sceneUrl.startsWith("https://tenor.com/view/"));
+  assert.equal(hindi.speechLang, "hi-IN");
+  assert.ok(hindi.sceneUrl.startsWith("https://www.youtube.com/watch?v="));
+  for (const sceneUrl of [
+    undefined, null, {}, "", "javascript:alert(1)", "https://tenor.com.evil.example/view/test-gif-123",
+    "http://tenor.com/view/fake-gif-123", "https://tenor.com@evil.example/view/test-gif-123",
+    "https://www.youtube.com/redirect?q=external", "https://www.youtube.com/results?search_query=scene",
+    english.sceneUrl + "?ref=abc", hindi.sceneUrl + "&list=tracking", "https://tenor.com/view/../bad-gif-123"
+  ]) {
+    const custom = validateCardPayload({ answers: ["a local answer"], sceneUrl, speechLang: "other" });
+    assert.equal(custom.sceneUrl, null);
+    assert.equal(custom.speechLang, "hi-IN");
+    assert.deepEqual(custom.answers, ["a local answer"]);
+  }
 });

@@ -49,8 +49,10 @@ export function isAnyTranscriptCorrect(transcripts, card) {
  * - Attempt 4+: teach an unfamiliar movie line, still requiring a correct response
  */
 export function getProgressiveHint(card, wrongAttempts) {
-  const canonical = normalizeAnswer(card?.answers?.[0] || "");
-  const words = canonical ? canonical.split(" ") : [];
+  // Match the blanks and word count on the card. Normalizing first would
+  // split contractions like "I'm" and "tonight's" into two words.
+  const canonical = card?.answers?.[0]?.trim() || "";
+  const words = canonical ? canonical.toLowerCase().split(/\s+/) : [];
   const baseHint = card?.hint || "think of the exact dialogue.";
 
   if (wrongAttempts <= 1 || words.length === 0) {
@@ -64,7 +66,7 @@ export function getProgressiveHint(card, wrongAttempts) {
     return `${mask} (${words.length} ${words.length === 1 ? "word" : "words"})`;
   }
 
-  if (wrongAttempts >= 4 && card.category === "bollywood") {
+  if (wrongAttempts >= 4 && (card.category === "bollywood" || card.category === "hollywood")) {
     return `the line is “${card.answers[0]}”`;
   }
 

@@ -138,3 +138,12 @@ test("shouldTriggerPttKeyEvent triggers globally when voice ready and guards inp
     true
   );
 });
+
+test("local video controls keep the keyboard without triggering the microphone", () => {
+  const video = { tagName: "VIDEO" };
+  for (const code of ["Space", "Enter", "KeyV"]) {
+    assert.equal(shouldTriggerPttKeyEvent({ code, target: video }, code, {
+      isVoiceReady: true, activeElement: video
+    }), false);
+  }
+});

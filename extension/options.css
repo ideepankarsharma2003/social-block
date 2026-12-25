@@ -73,6 +73,7 @@ body {
 }
 
 .nav-rail {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -572,7 +573,7 @@ body {
 .deck-header {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 12px;
@@ -594,7 +595,90 @@ body {
   border-radius: 999px;
 }
 
+.deck-title-row h2 {
+  margin: 0;
+}
+
+.scene-choices {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  margin: 0 0 10px;
+}
+
+.scene-choices legend {
+  padding: 0;
+  margin-bottom: 10px;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.scene-options {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.scene-options label:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 12px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.scene-options label:has(:checked) {
+  background: var(--soft);
+  border-color: var(--soft-border);
+  color: var(--accent-hover);
+}
+
+.scene-options label:hover {
+  border-color: var(--accent);
+}
+
+.scene-options input {
+  flex-shrink: 0;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.scene-options small {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.scene-options label:has(:focus-visible),
+.switch input:focus-visible + .slider,
+.form-grid :is(input, textarea, select):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.custom-mix:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0 6px;
+}
+
+.deck-summary {
+  margin: 8px 0 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
 .deck-tools {
+  margin-top: 12px;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -648,8 +732,41 @@ body {
   color: var(--muted);
 }
 
+.form-grid label,
 .form-grid input,
+.form-grid textarea,
+.form-grid select {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.form-grid small {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 12px;
+}
+
+.form-grid label[hidden] {
+  display: none;
+}
+
+.form-grid .attachment-option {
+  flex-direction: row;
+  align-items: center;
+}
+
+.more-card-options summary {
+  margin: 12px 0;
+  color: var(--soft-text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.form-grid input,
+.form-grid select,
 .form-grid textarea {
+  color-scheme: dark;
   padding: 9px 11px;
   border: 1px solid var(--border);
   background: #0b0c0b;
@@ -741,11 +858,23 @@ body {
 
 .meme-card-meta {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   align-items: center;
   justify-content: space-between;
   font-size: 11.5px;
   color: var(--muted);
   margin-top: 4px;
+}
+
+.card-edit {
+  background: transparent;
+  font: inherit;
+  color: var(--soft-text);
+  border: 0;
+  margin-left: auto;
+  padding: 4px;
+  cursor: pointer;
 }
 
 .privacy-summary {
@@ -979,6 +1108,7 @@ code {
 
 @media (max-width: 919px) {
   .options-nav {
+    min-width: 0;
     flex-direction: row;
     overflow-x: auto;
     padding-bottom: 4px;
@@ -991,13 +1121,54 @@ code {
   }
 }
 
+@media (max-width: 720px) {
+  .scene-options {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .scene-options label:not([hidden]) {
+    padding-inline: 8px;
+    gap: 6px;
+  }
+  .scene-options:has([hidden]) label:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 420px) {
+  .options-layout {
+    padding-inline: 12px;
+  }
+  .card {
+    padding: 14px;
+  }
+  .scene-options {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 640px) {
+  .site-row, .site-row-left, .deck-title-row, .form-actions, .filmy-header {
+    flex-wrap: wrap;
+  }
+  .site-row-domain, .filmy-box, .deck-summary {
+    overflow-wrap: anywhere;
+  }
+  .filmy-box, .form-grid, .create-card-panel, .site-row-left {
+    min-width: 0;
+  }
+  .filmy-actions-row button, .form-actions button {
+    white-space: normal;
+  }
+  .cards-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .filmy-setup-grid,
   .filmy-controls-grid {
     grid-template-columns: 1fr;
   }
   .form-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .inline-form {
     flex-direction: column;

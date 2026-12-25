@@ -1,8 +1,10 @@
-import { DEFAULT_CARD_IMAGE } from "./lib/deck.js";
+import { getLocalClip } from "./lib/clips.js";
+import { DEFAULT_CARD_IMAGE, getSceneLinkLabel, sanitizeSceneUrl } from "./lib/deck.js";
 import {
   extractDomainFromUrl,
   extractTargetUrl,
   formatSitePromptName,
+  hostMatchesDomain,
   isValidHttpUrl
 } from "./lib/domains.js";
 import {
@@ -36,6 +38,8 @@ const targetPreviewEl = document.getElementById("target-preview");
 const differentMemeBtn = document.getElementById("different-meme-btn");
 const openSettingsBtn = document.getElementById("open-settings-btn");
 const cardImageEl = document.getElementById("card-image");
+const cardVideoEl = document.getElementById("card-video");
+const clipErrorEl = document.getElementById("clip-error");
 const posterFrameEl = document.getElementById("poster-frame");
 const faceIconStackEl = document.getElementById("face-icon-stack");
 const cardCategoryEl = document.getElementById("card-category");
@@ -43,6 +47,13 @@ const cardPositionEl = document.getElementById("card-position");
 const cardSetupEl = document.getElementById("card-setup");
 const cardBlanksEl = document.getElementById("card-blanks");
 const cardClueEl = document.getElementById("card-clue");
+const hintToggleEl = document.getElementById("hint-toggle");
+const hintLabelEl = document.getElementById("hint-label");
+const sceneHintEl = document.getElementById("scene-hint");
+const hintInstructionEl = document.getElementById("hint-instruction");
+const hintAnswerEl = document.getElementById("hint-answer");
+const hintLinkEl = document.getElementById("hint-link");
+const hintSiteNoteEl = document.getElementById("hint-site-note");
 const answerFormEl = document.getElementById("answer-form");
 const answerInputEl = document.getElementById("answer-input");
 const unlockBtnEl = document.getElementById("unlock-btn");
@@ -256,6 +267,89 @@ function renderFaceOverlay(card) {
   faceIconStackEl.hidden = false;
 }
 
+function setHintOpen(open) {
+  const answer = currentCard?.answers?.[0];
+  hintToggleEl.hidden = !answer;
+  hintToggleEl.setAttribute("aria-expanded", String(open));
+  hintLabelEl.textContent = open ? "Hide hint" : "Show hint";
+  cardBlanksEl.hidden = open;
+  sceneHintEl.hidden = !open;
+  hintInstructionEl.textContent = filmyConfig?.enabled ? "say or type" : "type this line";
+  hintAnswerEl.textContent = open ? answer : "";
+
+  const url = open && sanitizeSceneUrl(currentCard?.sceneUrl);
+  hintLinkEl.hidden = !url;
+  const host = url && extractDomainFromUrl(url);
+  const blocked = host && activeBlockedDomains.some((domain) => hostMatchesDomain(host, domain));
+  hintSiteNoteEl.hidden = !blocked;
+  hintSiteNoteEl.textContent = blocked ? `${host} is on your blocklist. Opening it may need a pass.` : "";
+  if (url) {
+    hintLinkEl.href = url;
+    const label = getSceneLinkLabel(url);
+    hintLinkEl.textContent = `${label} ↗`;
+    hintLinkEl.setAttribute("aria-label", `${label} (opens in a new tab)`);
+  } else {
+    hintLinkEl.removeAttribute("href");
+    hintLinkEl.removeAttribute("aria-label");
+    hintLinkEl.textContent = "";
+  }
+}
+
+hintToggleEl.addEventListener("click", (event) => {
+  setHintOpen(sceneHintEl.hidden);
+  // Keep keyboard users on the disclosure so Tab reaches the scene link.
+  // A pointer click should leave typing or the push-to-talk shortcut ready.
+  if (event.detail > 0) {
+    if (activeMode === "type") answerInputEl.focus({ preventScroll: true });
+    else if (isVoiceReadyForHold) filmyHoldBtnEl.focus({ preventScroll: true });
+  }
+});
+
+function clearClip() {
+  if (cardVideoEl.src) {
+    cardVideoEl.pause();
+    const url = cardVideoEl.src;
+    cardVideoEl.removeAttribute("src");
+    cardVideoEl.removeAttribute("poster");
+    cardVideoEl.load();
+    URL.revokeObjectURL(url);
+  }
+  cardVideoEl.hidden = true;
+  cardImageEl.hidden = false;
+  clipErrorEl.hidden = true;
+}
+
+function showClipError() {
+  clearClip();
+  clipErrorEl.textContent = "Clip unavailable. Use Show hint for the line or reattach the file in Settings.";
+  clipErrorEl.hidden = false;
+}
+
+async function renderClip(card) {
+  clearClip();
+  if (!card.isCustom || !card.clipId) return;
+  try {
+    const clip = await getLocalClip(card.clipId);
+    if (card !== currentCard) return;
+    if (!clip) return showClipError();
+    cardVideoEl.setAttribute("aria-label", card.title);
+    cardVideoEl.poster = card.image;
+    cardVideoEl.src = URL.createObjectURL(clip);
+    cardImageEl.hidden = true;
+    cardVideoEl.hidden = false;
+  } catch {
+    if (card === currentCard) showClipError();
+  }
+}
+
+cardVideoEl.addEventListener("error", () => {
+  if (cardVideoEl.src) showClipError();
+});
+cardVideoEl.addEventListener("play", () => {
+  if (filmyHoldBtnEl.classList.contains("is-recording")) cardVideoEl.pause();
+});
+window.addEventListener("pagehide", () => cardVideoEl.pause());
+
 function renderCard({ card, position, activeCardCount }) {
   currentCard = card;
   wrongAttempts = 0;
@@ -269,6 +363,7 @@ function renderCard({ card, position, activeCardCount }) {
   cardImageEl.src = card.image || fallbackImg;
   cardImageEl.alt = card.imageAlt || card.title || "Meme dialogue clue";
 
+  renderClip(card);
   renderFaceOverlay(card);
   cardCategoryEl.textContent = card.title || "custom scene";
   cardPositionEl.textContent = activeCardCount > 1 ? `${position} / ${activeCardCount}` : "";
@@ -277,6 +372,7 @@ function renderCard({ card, position, activeCardCount }) {
   cardSetupEl.textContent = card.setup || "";
   cardBlanksEl.textContent = card.blankDisplay || "";
   cardClueEl.textContent = card.clue || "";
+  setHintOpen(false);
 
   feedbackRegionEl.textContent = "";
   feedbackRegionEl.className = "feedback-region";
@@ -489,6 +585,7 @@ let peakMeterPct = 0;
 
 bindHoldAction(filmyHoldBtnEl, {
   async onStart(isStillHeld) {
+    cardVideoEl.pause();
     const scene = currentCard;
     peakMeterPct = 0;
     voiceFillEl.style.width = "0%";
@@ -765,6 +862,7 @@ if (chrome?.storage?.onChanged) {
         refreshFilmyPanel();
       }
     }
+    if (!sceneHintEl.hidden) setHintOpen(true);
   });
 }
 

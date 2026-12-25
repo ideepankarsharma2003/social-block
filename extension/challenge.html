@@ -37,10 +37,12 @@
         </div>
         <div class="poster-frame" id="poster-frame">
           <img id="card-image" alt="" class="poster-img" />
+          <video id="card-video" class="poster-img" controls playsinline preload="metadata" hidden></video>
           <div class="poster-vignette" aria-hidden="true"></div>
           <div id="face-icon-stack" class="face-icon-stack" aria-hidden="true" hidden></div>
         </div>
         <p class="setup-caption" id="card-setup"></p>
+        <p class="clip-error" role="status" id="clip-error" hidden></p>
       </section>
 
       <!-- Right interaction stage: prompt, unified challenge mode, and Neighborly off-ramp -->
@@ -53,7 +55,21 @@
         </div>
 
         <div class="prompt-strip">
-          <p class="dialogue-blanks" id="card-blanks" aria-hidden="true"></p>
+          <div class="dialogue-box">
+            <p class="dialogue-blanks" id="card-blanks" aria-hidden="true"></p>
+            <button type="button" id="hint-toggle" class="hint-toggle" aria-expanded="false" aria-controls="scene-hint" hidden>
+              <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <path d="M9 18h6m-5 3h4M9 15c0-2-4-3-4-7a7 7 0 0 1 14 0c0 4-4 5-4 7"/>
+              </svg>
+              <span id="hint-label">Show hint</span>
+            </button>
+            <div id="scene-hint" class="scene-hint" aria-live="polite" hidden>
+              <span class="hint-instruction" id="hint-instruction">say or type</span>
+              <strong id="hint-answer" dir="auto"></strong>
+              <a id="hint-link" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" aria-describedby="hint-site-note" hidden></a>
+              <p id="hint-site-note" class="hint-site-note" hidden></p>
+            </div>
+          </div>
           <div class="clue-box" id="card-clue-box">
             <span class="clue-label">clue</span>
             <p class="clue-text" id="card-clue"></p>

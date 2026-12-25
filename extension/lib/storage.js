@@ -1,3 +1,4 @@
+import { getNewCustomCards, normalizeDeckPreferences } from "./deck.js";
 import { normalizeDomain } from "./domains.js";
 import {
   DEFAULT_FILMY_MAX_MINUTES,
@@ -19,6 +20,7 @@ export const DEFAULT_SETTINGS = {
   neighborlyUrl: "https://yourneighborly.com",
   customCards: [],
   disabledCardIds: [],
+  ...normalizeDeckPreferences(),
   filmyMode: {
     enabled: true,
     allowBrowserSpeech: false,
@@ -78,6 +80,10 @@ export function normalizeSettings(raw) {
   }
 
   const customCards = Array.isArray(base.customCards) ? base.customCards : [];
+  const preferences = normalizeDeckPreferences(base);
+  if (preferences.customMode === "only" && !getNewCustomCards(customCards).length) {
+    preferences.customMode = "mix";
+  }
   const disabledCardIds = Array.isArray(base.disabledCardIds)
     ? base.disabledCardIds.filter((id) => typeof id === "string")
     : [];
@@ -117,6 +123,7 @@ export function normalizeSettings(raw) {
     neighborlyUrl,
     customCards,
     disabledCardIds,
+    ...preferences,
     filmyMode
   };
 }

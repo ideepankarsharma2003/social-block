@@ -222,7 +222,10 @@ function renderGateScreenshotHtml() {
         </div>
 
         <div class="prompt-strip">
-          <p class="dialogue-blanks">${scene.blankDisplay}</p>
+          <div class="dialogue-box">
+            <p class="dialogue-blanks">${scene.blankDisplay}</p>
+            <button type="button" class="hint-toggle">Show hint</button>
+          </div>
           <div class="clue-box">
             <span class="clue-label">clue</span>
             <p class="clue-text">${scene.clue}</p>
@@ -928,7 +931,7 @@ function renderMarqueePromoHtml() {
         <span class="badge">open source</span>
       </div>
       <h1>guess the dialogue.<br/><span>get 25 minutes.</span><br/>then the feed closes.</h1>
-      <p class="sub">Put a playful Bollywood meme pause before Instagram and distracting feeds — speak in Filmy Mode or type to earn a shared timed pass.</p>
+      <p class="sub">Pause for a film or TV line before you scroll. Speak in Filmy Mode or type to start a timed break.</p>
       <div class="features">
         <span class="feat">filmy mode voice meter</span>
         <span class="feat">live floating timer</span>

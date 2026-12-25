@@ -289,6 +289,69 @@ test("concurrent gate requests share one rotation across a browser restart", asy
   assert.equal(mockChrome._state.sessionRules.length, 0);
 });
 
+test("fresh, legacy and malformed preferences preserve the mixed deck", () => {
+  for (const raw of [undefined, { settingsVersion: 4 }, { scenePreference: "unknown", customMode: true }]) {
+    const settings = normalizeSettings(raw);
+    assert.equal(settings.scenePreference, "both");
+    assert.equal(settings.customMode, "mix");
+  }
+});
+
+test("changing collections resets the queue and preserves switches and rotation across restart", async () => {
+  const mockChrome = createMockChrome();
+  const controller = createController(mockChrome);
+  await controller.handleInstalled();
+  const custom = { id: "chai", isCustom: true, answers: ["chai peene chale"] };
+  const disabledCardIds = ["geet", "reacher"];
+  await saveSettings({
+    customCards: [custom], disabledCardIds, scenePreference: "bollywood", customMode: "off"
+  }, mockChrome);
+  const first = await controller.pickCardForGate();
+  assert.equal(first.card.category, "bollywood");
+  assert.equal(first.activeCardCount, 19);
+
+  // Two equal-sized selections still need different queues.
+  await saveSettings({ scenePreference: "hollywood" }, mockChrome);
+  const next = await controller.pickCardForGate({ excludeCardId: first.card.id });
+  assert.equal(next.card.category, "hollywood");
+  assert.equal(next.position, 1);
+  assert.equal(next.activeCardCount, 19);
+
+  mockChrome._state.simulateBrowserRestart();
+  const restarted = createController(mockChrome);
+  await restarted.handleStartup();
+  const saved = await getSettings(mockChrome);
+  assert.equal(saved.scenePreference, "hollywood");
+  assert.equal(saved.customMode, "off");
+  assert.deepEqual(saved.disabledCardIds, disabledCardIds);
+  const seen = new Set([next.card.id]);
+  for (let position = 2; position <= next.activeCardCount; position++) {
+    const draw = await restarted.pickCardForGate();
+    assert.equal(draw.position, position);
+    seen.add(draw.card.id);
+  }
+  assert.deepEqual(seen, new Set(BUILTIN_CARDS
+    .filter((c) => c.category === "hollywood" && c.id !== "reacher")
+    .map((c) => c.id)));
+
+  await saveSettings({ customMode: "only" }, mockChrome);
+  const personal = await restarted.pickCardForGate();
+  assert.equal(personal.card.id, "chai");
+  assert.equal(personal.activeCardCount, 1);
+  const empty = await saveSettings({ customCards: [] }, mockChrome);
+  assert.equal(empty.customMode, "mix");
+  assert.equal(empty.scenePreference, "hollywood");
+  const fallback = await restarted.pickCardForGate();
+  assert.equal(fallback.card.category, "hollywood");
+  assert.equal(fallback.activeCardCount, 19);
+  await saveSettings({ scenePreference: "both", customCards: [custom] }, mockChrome);
+  const mixed = await restarted.pickCardForGate();
+  assert.equal(mixed.activeCardCount, 39);
+  assert.equal(mixed.position, 1);
+  assert.notEqual(mixed.card.id, fallback.card.id);
+  assert.deepEqual((await getSettings(mockChrome)).disabledCardIds, disabledCardIds);
+});
+
 test("adding and removing custom sites updates dynamic rules and sweeps open tabs", async () => {
   const now = 1_700_000_000_000;
   const xUrl = "https://x.com/explore";

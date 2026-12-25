@@ -152,12 +152,11 @@ test("continuous sound intensity maps smoothly from lower limit to upper limit w
   assert.equal(clap.minutes, 0);
 });
 
-test("Filmy Mode accepts each scene in either script and rejects stale lines even at full volume", () => {
+test("Filmy Mode accepts every English and Hindi variant and rejects stale lines even at full volume", () => {
   const rmsSamples = Array(20).fill(0.08);
   for (const [index, card] of BUILTIN_CARDS.entries()) {
     const previous = BUILTIN_CARDS.at(index - 1);
-    const hindi = card.answers.find((answer) => /\p{Script=Devanagari}/u.test(answer));
-    for (const transcript of [card.answers[0], hindi]) {
+    for (const transcript of card.answers) {
       const result = evaluateFilmyAttempt({ card, transcripts: ["कुछ और", transcript], rmsSamples });
       assert.equal(result.unlocked, true, card.id);
       assert.equal(result.minutes, DEFAULT_FILMY_MAX_MINUTES, card.id);

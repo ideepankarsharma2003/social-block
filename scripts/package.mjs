@@ -28,10 +28,12 @@ execFileSync("zip", ["-r", outPath, ".", "-x", "*.DS_Store", "assets/cards/main-
 
 // Existing 1.8.x installs can load the scenes through Settings → Import JSON.
 // Embed the images so importing the pack never needs a remote image host.
-const packPath = path.join(DIST, "social-block-scenes.json");
+const packPath = path.join(DIST, `social-block-scenes-v${manifest.version}.json`);
 const cards = BUILTIN_CARDS.map((card) => {
   const bytes = fs.readFileSync(path.join(EXT, card.image));
-  const image = `data:image/webp;base64,${bytes.toString("base64")}`;
+  const mime = { ".webp": "webp", ".jpg": "jpeg", ".png": "png" }[path.extname(card.image)];
+  if (!mime) throw new Error(`Unsupported image format: ${card.image}`);
+  const image = `data:image/${mime};base64,${bytes.toString("base64")}`;
   if (image.length > 450_000) throw new Error(`Image too large to import: ${card.image}`);
   return { ...card, image, clue: `${card.title} · ${card.clue}` };
 });

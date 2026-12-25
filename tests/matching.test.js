@@ -15,14 +15,16 @@ test("normalizeAnswer ignores case, extra spaces, and punctuation", () => {
   assert.equal(normalizeAnswer("it's fine..."), "it s fine");
 });
 
-test("typed answers accept the full dialogue in either script", () => {
+test("typed answers accept English plus both scripts for Hindi", () => {
   assert.equal(isAnswerCorrect("control uday control", uday), true);
   assert.equal(isAnswerCorrect("CONTROL   Uday, CONTROL!!!", uday), true);
   assert.equal(isAnswerCorrect("कंट्रोल उदय कंट्रोल।", uday), true);
 
   for (const card of BUILTIN_CARDS) {
     assert.match(card.answers[0], /[a-z]/i, card.id);
-    assert.ok(card.answers.some((answer) => /\p{Script=Devanagari}/u.test(answer)), card.id);
+    if (card.category === "bollywood") {
+      assert.ok(card.answers.some((answer) => /\p{Script=Devanagari}/u.test(answer)), card.id);
+    }
     for (const answer of card.answers) {
       assert.equal(isAnswerCorrect(answer, card), true, card.id);
     }
@@ -68,4 +70,34 @@ test("Hindi transcripts accept chandrabindu, anusvara and nukta variants", () =>
   assert.equal(isAnswerCorrect("मजा आया", card), true);
   assert.equal(isAnyTranscriptCorrect(["कुछ और", "मैं तैयार हूं"], card), true);
   assert.equal(isAnyTranscriptCorrect(["गलत लाइन", "कुछ भी"], card), false);
+});
+
+test("the revealed line matches typing, speech and the final progressive hint on every card", () => {
+  for (const card of BUILTIN_CARDS) {
+    const line = card.answers[0];
+    assert.equal(getProgressiveHint(card, 4), `the line is “${line}”`);
+    assert.ok(isAnswerCorrect(line.toUpperCase() + "!", card), card.id);
+    assert.ok(isAnyTranscriptCorrect([line], card), card.id);
+    assert.equal(isAnswerCorrect(line.split(" ")[0], card), false, card.id);
+  }
+});
+
+test("a contraction is one word in the blanks and progressive hints", () => {
+  const captain = BUILTIN_CARDS.find((c) => c.id === "captain");
+  assert.equal(getProgressiveHint(captain, 2), "i__ t__ c______ n__ (4 words)");
+  const dexter = BUILTIN_CARDS.find((c) => c.id === "dexter");
+  assert.match(getProgressiveHint(dexter, 2), /3 words/);
+});
+
+test("spoken variants and punctuation work on English cards without mixing up short greetings", () => {
+  const byId = (id) => BUILTIN_CARDS.find((c) => c.id === id);
+  assert.ok(isAnswerCorrect("Tonight’s the night.", byId("dexter")));
+  assert.ok(isAnswerCorrect("Tonight is the night", byId("dexter")));
+  assert.ok(isAnswerCorrect("HOW YOU DOIN’?", byId("friends")));
+  assert.ok(isAnswerCorrect("wait, wait, wait!", byId("punisher")));
+  assert.ok(isAnswerCorrect("In an investigation, details matter.", byId("reacher")));
+  assert.ok(isAnswerCorrect("Run, Barry, run!", byId("flash")));
+  assert.ok(isAnswerCorrect("You have failed this city.", byId("arrow")));
+  assert.equal(isAnswerCorrect("hello brother", byId("you")), false);
+  assert.equal(isAnswerCorrect("hello you", byId("damon")), false);
 });

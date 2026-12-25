@@ -262,27 +262,113 @@
       <!-- 4. Challenge Cards (Meme Deck) -->
       <section class="card" aria-labelledby="deck-heading">
         <div class="deck-header">
-          <div>
-            <div class="deck-title-row">
-              <h2 id="deck-heading">Challenge Cards</h2>
-              <span id="deck-count-badge" class="count-pill"></span>
-            </div>
-            <p class="section-desc">
-              Each visit or refresh deals a new scene. Every active card gets a turn before the deck shuffles again. Keep two or more on for variety.
-            </p>
+          <div class="deck-title-row">
+            <h2 id="deck-heading">Challenge Cards</h2>
+            <span id="deck-count-badge" class="count-pill" role="status"></span>
           </div>
+          <button type="button" id="toggle-create-card-btn" class="btn-primary" aria-controls="create-card-form" aria-expanded="false">+ Add a Reel or card</button>
+        </div>
+
+        <fieldset class="scene-choices" id="scene-choices">
+          <legend>Which scenes do you want on your next visit?</legend>
+          <div class="scene-options">
+            <label>
+              <input type="radio" name="scene-choice" value="both" checked />
+              <span>Both<small>Hindi + English</small></span>
+            </label>
+            <label>
+              <input type="radio" name="scene-choice" value="hollywood" />
+              <span>Hollywood<small>English films &amp; TV</small></span>
+            </label>
+            <label>
+              <input type="radio" name="scene-choice" value="bollywood" />
+              <span>Bollywood<small>Hindi films</small></span>
+            </label>
+            <label id="custom-only-option" hidden>
+              <input type="radio" name="scene-choice" value="only" />
+              <span>Custom only<small>My Reels &amp; cards</small></span>
+            </label>
+          </div>
+        </fieldset>
+        <div class="custom-mix" id="custom-mix" hidden>
+          <label class="switch-copy" for="mix-custom-cards">Mix in my Reels and cards</label>
+          <label class="switch"><input type="checkbox" id="mix-custom-cards" /><span class="slider"></span></label>
+        </div>
+        <p id="deck-summary" class="deck-summary"></p>
+        <p id="deck-status-msg" class="status-msg" role="status" hidden></p>
+
+        <form id="create-card-form" class="create-card-panel" hidden>
+          <h3 id="card-editor-title">New Reel or card</h3>
+          <p class="deck-summary">After saving, you can mix your cards with movie scenes or choose Custom only.</p>
+          <div class="form-grid">
+            <label>
+              <span>Title</span>
+              <input id="card-title-input" type="text" maxlength="80" placeholder="Afternoon chai" required />
+            </label>
+            <label>
+              <span>Voice language</span>
+              <select id="card-language-input">
+                <option value="hi-IN">Hindi / Hinglish</option>
+                <option value="en-US">English</option>
+              </select>
+            </label>
+            <label class="full-span">
+              <span>What should you say or type?</span>
+              <textarea id="card-answers-input" rows="2" placeholder="chai peene chale&#10;chai pine chale" required></textarea>
+              <small>Show hint reveals the first line. Add other accepted spellings on separate lines.</small>
+            </label>
+            <label class="full-span">
+              <span>Scene link (optional)</span>
+              <input id="card-scene-url-input" type="url" maxlength="512" placeholder="Paste an Instagram Reel, YouTube video or Short, or Tenor GIF" />
+              <small>Links open from Show hint. Your blocklist still applies.</small>
+            </label>
+            <label class="full-span">
+              <span>Local video or image (optional)</span>
+              <input id="card-image-file-input" type="file" accept="image/*,video/mp4,video/webm,video/quicktime,.m4v,.mov" />
+              <small>Play a clip right on the challenge screen, even if the site is blocked. Files stay in this browser.</small>
+            </label>
+            <label class="full-span attachment-option" id="remove-media-row" hidden>
+              <input type="checkbox" id="remove-media" /> Remove current attachment
+            </label>
+          </div>
+          <details class="more-card-options">
+            <summary>Caption, clues and artwork</summary>
+            <div class="form-grid">
+              <label class="full-span">
+                <span>Setup caption</span>
+                <input id="card-setup-input" type="text" maxlength="180" placeholder="Me reaching for Reels at 3 pm" />
+              </label>
+              <label>
+                <span>Clue on the card</span>
+                <input id="card-clue-input" type="text" maxlength="220" placeholder="Time for a tea break" />
+              </label>
+              <label>
+                <span>Hint after a wrong answer</span>
+                <input id="card-hint-input" type="text" maxlength="180" placeholder="Starts with chai…" />
+              </label>
+              <label class="full-span">
+                <span>Artwork preset or HTTPS image URL</span>
+                <input id="card-image-url-input" type="text" placeholder="Use the default illustration if no file is attached" />
+              </label>
+            </div>
+          </details>
+          <p class="error-msg" role="alert" id="card-form-error" hidden></p>
+          <div class="form-actions">
+            <button type="button" id="cancel-card-btn" class="btn-secondary">Cancel</button>
+            <button type="submit" class="btn-primary" id="save-card-btn">Save card</button>
+          </div>
+        </form>
+
+        <details class="url-import-disclosure">
+          <summary>Import or export a card pack</summary>
           <div class="deck-tools">
-            <button type="button" id="toggle-create-card-btn" class="btn-primary">+ Create custom card</button>
-            <button type="button" id="export-pack-btn" class="btn-secondary">Export JSON</button>
             <label class="btn-secondary file-btn">
               Import JSON
               <input type="file" id="import-file-input" accept="application/json,.json" hidden />
             </label>
+            <button type="button" id="export-pack-btn" class="btn-secondary">Export JSON</button>
           </div>
-        </div>
-
-        <details class="url-import-disclosure">
-          <summary>Import pack from HTTPS URL</summary>
+          <p class="deck-summary">Exports include custom cards or, if you have none, the built-in deck. Local clips and their previews stay on this device.</p>
           <form id="import-url-form" class="inline-form spaced-top">
             <input
               id="import-url-input"
@@ -294,47 +380,6 @@
           </form>
         </details>
 
-        <p id="deck-status-msg" class="status-msg" hidden></p>
-
-        <!-- Custom card builder -->
-        <form id="create-card-form" class="create-card-panel" hidden>
-          <h3>New Custom Meme Card</h3>
-          <div class="form-grid">
-            <label>
-              <span>Card title</span>
-              <input id="card-title-input" type="text" placeholder="e.g. chai break check" required />
-            </label>
-            <label>
-              <span>Setup caption</span>
-              <input id="card-setup-input" type="text" placeholder="e.g. reaching for reels at 3pm:" required />
-            </label>
-            <label class="full-span">
-              <span>Accessible text clue (shown on screen &amp; screen readers)</span>
-              <input id="card-clue-input" type="text" placeholder="e.g. iconic dialogue about touching grass" required />
-            </label>
-            <label class="full-span">
-              <span>Accepted answers (one spelling variant per line)</span>
-              <textarea id="card-answers-input" rows="3" placeholder="chai peene chale&#10;chai pine chale" required></textarea>
-            </label>
-            <label>
-              <span>Hint</span>
-              <input id="card-hint-input" type="text" placeholder="e.g. starts with 'chai...'" />
-            </label>
-            <label>
-              <span>Artwork preset or https:// image URL</span>
-              <input id="card-image-url-input" type="text" placeholder="Leave blank for the default illustration" />
-            </label>
-            <label class="full-span">
-              <span>Or upload a local meme image (auto-resized under 300 KB)</span>
-              <input id="card-image-file-input" type="file" accept="image/*" />
-            </label>
-          </div>
-          <div class="form-actions">
-            <button type="button" id="cancel-card-btn" class="btn-secondary">Cancel</button>
-            <button type="submit" class="btn-primary">Save custom card</button>
-          </div>
-        </form>
-
         <div id="cards-grid" class="cards-grid"></div>
       </section>
 
@@ -342,10 +387,8 @@
       <section class="card privacy-summary" aria-labelledby="privacy-heading">
         <h2 id="privacy-heading">Local by default</h2>
         <p>
-          All preferences, custom cards, and active pass timers live locally inside your browser profile.
-          Social Block makes zero analytics calls, sends zero remote meme requests in the background,
-          and never reads or collects your typed answers, DMs, or feed content.
-          Quitting the browser ends any active pass.
+          Your preferences, cards and clips stay in your browser. External images load from their host.
+          Scene links open only when you follow them. Quitting the browser ends any active pass.
         </p>
       </section>
     </main>
